@@ -6,20 +6,33 @@ import { readChangelogSection } from "./changelog-section.mjs";
 // Only release PRs may change what users install: plugin.json's version and
 // the marketplace entry's source. Users get a new copy only when the
 // version changes, and the ref picks which tag they get, so a stray change to
-// either would ship work outside the release flow.
+// either would ship work outside the release flow. The plugin directory serves
+// main, so release PRs are also the only PRs that may merge into it. The one
+// other PR that brings a version change is the sync PR merging main back into
+// develop after a release.
 const PLUGIN = ".claude-plugin/plugin.json";
 const MARKETPLACE = ".claude-plugin/marketplace.json";
 
 const root = process.argv[2] ?? ".";
-const { BASE: base, HEAD_REF: branch, PR_TITLE: title } = process.env;
+const {
+  BASE: base,
+  BASE_REF: into,
+  HEAD_REF: branch,
+  PR_TITLE: title,
+} = process.env;
 
 function fail(lines) {
   console.error(lines.join("\n"));
   process.exit(1);
 }
 
-if (!base || !branch || !title) {
-  fail(["BASE, HEAD_REF, and PR_TITLE must all be set."]);
+if (!base || !into || !branch || !title) {
+  fail(["BASE, BASE_REF, HEAD_REF, and PR_TITLE must all be set."]);
+}
+
+if (into === "develop" && branch === "main") {
+  console.log("Sync PR merging main back into develop.");
+  process.exit(0);
 }
 
 function readAt(revision, path) {
@@ -61,9 +74,24 @@ if (before.source !== after.source) {
   changes.push(`${MARKETPLACE} source: ${before.source} -> ${after.source}`);
 }
 
+if (into !== "main") {
+  if (changes.length === 0) {
+    console.log("This PR doesn't change the released version.");
+    process.exit(0);
+  }
+  fail([
+    "This PR changes the released version:",
+    ...changes.map((c) => `  ${c}`),
+    "",
+    'Only a release PR into main may do that. Revert the change, or cut a release with the "Create release PR" workflow.',
+  ]);
+}
+
 if (changes.length === 0) {
-  console.log("This PR doesn't change the released version.");
-  process.exit(0);
+  fail([
+    "Only release PRs merge into main, and this PR doesn't change the released version.",
+    "Target develop instead.",
+  ]);
 }
 
 const expectedBranch = `release-${after.version}`;

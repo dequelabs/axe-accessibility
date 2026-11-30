@@ -47,6 +47,7 @@ function check({
   changes,
   branch,
   title,
+  into = "develop",
   base: baseFiles = manifests("0.3.2"),
 }) {
   const dir = mkdtempSync(join(tmpdir(), "release-pr-"));
@@ -62,7 +63,13 @@ function check({
   git(dir, "commit", "-qm", "head", "--allow-empty");
   return spawnSync(process.execPath, [script, dir], {
     encoding: "utf8",
-    env: { ...process.env, BASE: base, HEAD_REF: branch, PR_TITLE: title },
+    env: {
+      ...process.env,
+      BASE: base,
+      BASE_REF: into,
+      HEAD_REF: branch,
+      PR_TITLE: title,
+    },
   });
 }
 
@@ -86,6 +93,38 @@ test("passes a release PR whose branch and title name the new version", () => {
     changes: release040,
     branch: "release-0.4.0",
     title: "chore(release): v0.4.0",
+    into: "main",
+  });
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test("fails a PR into main that isn't a release PR, even with no version change", () => {
+  const result = check({
+    changes: { "README.md": "docs" },
+    branch: "fix-typo",
+    title: "docs: Fix a typo",
+    into: "main",
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Only release PRs merge into main/);
+  assert.match(result.stderr, /develop/);
+});
+
+test("fails a release PR into develop instead of main", () => {
+  const result = check({
+    changes: release040,
+    branch: "release-0.4.0",
+    title: "chore(release): v0.4.0",
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /0\.3\.2 -> 0\.4\.0/);
+});
+
+test("passes the sync PR that merges main back into develop after a release", () => {
+  const result = check({
+    changes: release040,
+    branch: "main",
+    title: "chore: merge main into develop",
   });
   assert.equal(result.status, 0, result.stderr);
 });
@@ -98,6 +137,17 @@ test("fails a version bump outside a release PR", () => {
   });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /0\.3\.2 -> 0\.4\.0/);
+  assert.match(result.stderr, /Create release PR/);
+});
+
+test("fails a version bump into main that isn't named as a release PR", () => {
+  const result = check({
+    changes: release040,
+    branch: "my-feature",
+    title: "feat: Something",
+    into: "main",
+  });
+  assert.equal(result.status, 1);
   assert.match(result.stderr, /release-0\.4\.0/);
   assert.match(result.stderr, /chore\(release\): v0\.4\.0/);
 });
@@ -149,6 +199,7 @@ test("fails a release branch whose title is not the release title", () => {
     changes: release040,
     branch: "release-0.4.0",
     title: "chore: Release",
+    into: "main",
   });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /title/);
@@ -159,6 +210,7 @@ test("fails a release title whose branch is not the release branch", () => {
     changes: release040,
     branch: "my-release",
     title: "chore(release): v0.4.0",
+    into: "main",
   });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /branch/);
@@ -169,6 +221,7 @@ test("fails when the branch names a different version than plugin.json", () => {
     changes: release040,
     branch: "release-0.4.1",
     title: "chore(release): v0.4.1",
+    into: "main",
   });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /release-0\.4\.0/);
@@ -179,6 +232,7 @@ test("fails a release PR with no CHANGELOG.md entry for the version", () => {
     changes: manifests("0.4.0"),
     branch: "release-0.4.0",
     title: "chore(release): v0.4.0",
+    into: "main",
   });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /CHANGELOG\.md has no entry for 0\.4\.0/);
@@ -187,7 +241,7 @@ test("fails a release PR with no CHANGELOG.md entry for the version", () => {
 test("fails without the PR context it needs", () => {
   const result = spawnSync(process.execPath, [script, tmpdir()], {
     encoding: "utf8",
-    env: { ...process.env, BASE: "", HEAD_REF: "", PR_TITLE: "" },
+    env: { ...process.env, BASE: "", BASE_REF: "", HEAD_REF: "", PR_TITLE: "" },
   });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /BASE/);

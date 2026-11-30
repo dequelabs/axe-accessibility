@@ -1,0 +1,27 @@
+name: Sync branches
+
+# After a release merges into main, opens a PR merging main back into develop,
+# so develop has the release commit and its tag before the next release.
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # PRs opened with the default GITHUB_TOKEN don't trigger workflows, so the
+      # required checks would never run on the sync PR.
+      - uses: dequelabs/action-sync-branches@v1
+        with:
+          github-token: ${{ secrets.PAT }}
+          head: main
+          base: develop
+          pr-title: "chore: Merge main into develop"
+          pr-body: "Merge this PR with a merge commit, not a squash: an admin has to bypass the squash-only rule on develop. Squashing would leave the release commit and its tag off develop, and the next release would conflict with main."
+          pr-team-reviewers: mcp-team

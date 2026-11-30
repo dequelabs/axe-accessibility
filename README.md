@@ -77,7 +77,7 @@ Install from the Deque-hosted marketplace (this repo doubles as one):
 /plugin install axe-accessibility
 ```
 
-Once the plugin is accepted into the [Claude plugin directory](https://claude.com/plugins), no marketplace step is needed: Claude Code surfaces that directory as the built-in `claude-plugins-official` marketplace for every user, so `/plugin` finds it directly.
+The plugin is also listed in the [Claude plugin directory](https://claude.com/plugins/axe-accessibility), which needs no marketplace step: Claude Code surfaces that directory as the built-in `claude-plugins-official` marketplace for every user, so `/plugin` finds it directly.
 
 ## Development
 
@@ -87,7 +87,7 @@ Setup, checks, and conventions are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 Two distribution paths, not mutually exclusive. Each receives releases differently; [RELEASING.md](RELEASING.md) covers how to cut one:
 
-1. **Self-hosted marketplace** — this repo doubles as one. `/plugin marketplace add dequelabs/axe-accessibility` reads `.claude-plugin/marketplace.json` from `main`, and its entry installs the plugin from the latest release's tag, never from `main`. Changes to the entry's own metadata, such as its description, still reach users from `main` directly. Existing installs move to a new release when the user runs `claude plugin update axe-accessibility@deque`, or on their own if the user turned on auto-update for the `deque` marketplace; Claude Code replaces an install only when the version changes. Between merging a release PR and the **Release** workflow pushing the tag, usually under a minute, fresh installs fail and updates keep the previous version.
+1. **Self-hosted marketplace** — this repo doubles as one. `/plugin marketplace add dequelabs/axe-accessibility` reads `.claude-plugin/marketplace.json` from the default branch, `develop`, and its entry installs the plugin from the latest release's tag, never from a branch. Changes to the entry's own metadata, such as its description, still reach users from `develop` directly. A release reaches the marketplace when the sync PR that merges `main` back into `develop` merges. Existing installs move to a new release when the user runs `claude plugin update axe-accessibility@deque`, or on their own if the user turned on auto-update for the `deque` marketplace; Claude Code replaces an install only when the version changes.
 2. **Claude plugin directory** — the community-driven directory that Claude Code exposes as the built-in `claude-plugins-official` marketplace. Submission requires a **public** GitHub repo (closed source is not accepted) and a passing validate:
 
    ```sh
@@ -97,7 +97,7 @@ Two distribution paths, not mutually exclusive. Each receives releases different
 
    Submit through one of Anthropic's in-app forms — [claude.ai](https://claude.ai/admin-settings/directory/submissions/plugins/new), which needs a Team or Enterprise org plus directory-management access (Owners have it by default), or [Console](https://platform.claude.com/plugins/submit), which needs a Developer, Admin, or Owner role. Submission status and reviewer feedback appear on the [Directory page](https://claude.ai/admin-settings/directory/submissions) in organization settings. Anthropic runs automated screening on every submission; the "Anthropic Verified" badge is an additional, discretionary quality-and-safety review with no application path.
 
-   The directory serves whichever commit the listing's tracked branch or tag points to, which is set in Anthropic's developer portal rather than in this repo. Making it serve only releases is tracked in [#22](https://github.com/dequelabs/axe-accessibility/issues/22).
+   The plugin is listed and Anthropic Verified. The listing tracks `main`, set explicitly in Anthropic's developer portal rather than in this repo, and `main` changes only when a release PR merges, so the directory sees only released versions. Anthropic picks up each new commit on `main` automatically, and a version reaches directory users only after it passes Anthropic's checks and is published; today an Anthropic reviewer publishes each version.
 
    This is a different directory from the [Connectors Directory](https://claude.com/docs/connectors/directory), which lists **remote** MCP servers only. The Axe MCP Server ships as a local stdio server, so the plugin directory is its route; see [Anthropic's review criteria](https://claude.com/docs/connectors/building/review-criteria), which both directories share.
 

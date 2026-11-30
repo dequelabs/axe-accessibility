@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   create-release-pr:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -26,6 +26,14 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      # If the last release's "main -> develop" sync PR is still open, the
+      # release PR would conflict with main and miss the last release's tag.
+      - name: Check that main is merged into develop
+        run: |
+          if ! git merge-base --is-ancestor origin/main HEAD; then
+            echo "::error::main is not merged into develop. Merge the open 'main -> develop' sync PR, then re-run this workflow."
+            exit 1
+          fi
       - uses: ./.github/actions/deps
       # Runs before the release commit exists: GitHub can't look up PRs for a
       # commit that hasn't been pushed.
@@ -71,7 +79,7 @@ jobs:
           BODY=$(cat <<EOM
           Release v${VERSION}.
 
-          Merging this PR tags \`v${VERSION}\` and publishes a GitHub release with the changelog entry below as its notes. Self-hosted marketplace users get it on their next plugin update.
+          Merging this PR tags \`v${VERSION}\` and publishes a GitHub release with the changelog entry below as its notes, and the plugin directory picks up the new version from \`main\`. Self-hosted marketplace users get it once the \`main -> develop\` sync PR merges.
 
           ## Included in this release
 

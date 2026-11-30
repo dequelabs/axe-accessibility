@@ -16,14 +16,15 @@ Spelling failures on real words: add them to `project-words.txt`. `check:links` 
 ## Commits and PRs
 
 - PR titles follow [Conventional Commits](https://www.conventionalcommits.org/), enforced by CI. Capitalize the first word after the prefix: `fix: Use the pinned Playwright version`.
+- PRs target `develop`, the default branch. Only release PRs merge into `main`.
 - PRs are squash-merged using the PR title and description as the commit. Write the description as the commit body: what changes for users and why, not how. No headings or checklists; they land in `git log`. End with a `Closes #N` footer after a blank line.
 - Branch names have no type prefix: `token-refresh`, not `feat/token-refresh`.
 
 ## Rules the code doesn't show
 
 - **Skills are customer-facing.** Every file under `skills/` is instructions that customers' agents follow literally. Editing a skill changes what those agents do on customers' machines. Write for that reader, and treat a wording change as a behavior change.
-- **Content reaches users only through a release.** Merging to `main` ships no plugin content to users of the `deque` marketplace; they get a change when a release that includes it is published (see [RELEASING.md](RELEASING.md)). Two exceptions, described in [Publishing](README.md#publishing): the marketplace entry's own metadata, such as its description, reaches users from `main` directly, and the Claude plugin directory serves whichever branch or tag its listing tracks.
-- **Only release PRs change the plugin version** (`version` in `.claude-plugin/plugin.json`) or the marketplace entry's `source`, including its `ref`. CI fails any other PR that changes either. Release PRs are opened by the "Create release PR" workflow from a `release-<version>` branch, titled `chore(release): v<version>`. Never bump the version in any other PR.
+- **Content reaches users only through a release.** Merging to `develop` ships nothing to users. The Claude plugin directory serves `main`, which changes only when a release PR merges, and `deque` marketplace users get a change when a release that includes it is published (see [RELEASING.md](RELEASING.md)). One exception, described in [Publishing](README.md#publishing): the marketplace entry's own metadata, such as its description, reaches marketplace users from `develop` directly.
+- **Only release PRs change the plugin version** (`version` in `.claude-plugin/plugin.json`) or the marketplace entry's `source`, including its `ref`. CI fails any other PR that changes either, except the sync PR that merges `main` back into `develop` after a release. Release PRs are opened by the "Create release PR" workflow from a `release-<version>` branch, titled `chore(release): v<version>`. Never bump the version in any other PR.
 - **Customers depend on these names.** Renaming or removing any of them is a breaking change:
   - plugin `axe-accessibility` and marketplace `deque`
   - skills `mcp-audit`, `mcp-generate-instructions`, `mcp-setup`, `mcp-usage` (invoked as `/axe-accessibility:<skill>`)
