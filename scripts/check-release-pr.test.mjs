@@ -48,6 +48,7 @@ function check({
   branch,
   title,
   into = "develop",
+  from = "dequelabs/axe-accessibility",
   base: baseFiles = manifests("0.3.2"),
 }) {
   const dir = mkdtempSync(join(tmpdir(), "release-pr-"));
@@ -68,7 +69,9 @@ function check({
       BASE: base,
       BASE_REF: into,
       HEAD_REF: branch,
+      HEAD_REPO: from,
       PR_TITLE: title,
+      REPO: "dequelabs/axe-accessibility",
     },
   });
 }
@@ -127,6 +130,29 @@ test("passes the sync PR that merges main back into develop after a release", ()
     title: "chore: merge main into develop",
   });
   assert.equal(result.status, 0, result.stderr);
+});
+
+test("fails a version bump from a fork's main into develop", () => {
+  const result = check({
+    changes: release040,
+    branch: "main",
+    title: "chore: Merge main into develop",
+    from: "someone/axe-accessibility",
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /0\.3\.2 -> 0\.4\.0/);
+});
+
+test("fails a release PR into main from a fork", () => {
+  const result = check({
+    changes: release040,
+    branch: "release-0.4.0",
+    title: "chore(release): v0.4.0",
+    into: "main",
+    from: "someone/axe-accessibility",
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /someone\/axe-accessibility/);
 });
 
 test("fails a version bump outside a release PR", () => {

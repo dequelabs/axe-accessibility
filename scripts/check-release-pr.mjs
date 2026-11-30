@@ -9,7 +9,8 @@ import { readChangelogSection } from "./changelog-section.mjs";
 // either would ship work outside the release flow. The plugin directory serves
 // main, so release PRs are also the only PRs that may merge into it. The one
 // other PR that brings a version change is the sync PR merging main back into
-// develop after a release.
+// develop after a release. Both are identified by branch name, which a fork
+// can copy, so only branches in this repo count.
 const PLUGIN = ".claude-plugin/plugin.json";
 const MARKETPLACE = ".claude-plugin/marketplace.json";
 
@@ -18,7 +19,9 @@ const {
   BASE: base,
   BASE_REF: into,
   HEAD_REF: branch,
+  HEAD_REPO: from,
   PR_TITLE: title,
+  REPO: repo,
 } = process.env;
 
 function fail(lines) {
@@ -26,11 +29,13 @@ function fail(lines) {
   process.exit(1);
 }
 
-if (!base || !into || !branch || !title) {
-  fail(["BASE, BASE_REF, HEAD_REF, and PR_TITLE must all be set."]);
+if (!base || !into || !branch || !from || !title || !repo) {
+  fail([
+    "BASE, BASE_REF, HEAD_REF, HEAD_REPO, PR_TITLE, and REPO must all be set.",
+  ]);
 }
 
-if (into === "develop" && branch === "main") {
+if (into === "develop" && branch === "main" && from === repo) {
   console.log("Sync PR merging main back into develop.");
   process.exit(0);
 }
@@ -97,6 +102,9 @@ if (changes.length === 0) {
 const expectedBranch = `release-${after.version}`;
 const expectedTitle = `chore(release): v${after.version}`;
 const problems = [];
+if (from !== repo) {
+  problems.push(`the branch is in ${from}, not ${repo}`);
+}
 if (branch !== expectedBranch) {
   problems.push(`the branch is "${branch}", not "${expectedBranch}"`);
 }

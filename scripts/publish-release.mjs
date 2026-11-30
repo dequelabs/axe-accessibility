@@ -3,11 +3,10 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readChangelogSection } from "./changelog-section.mjs";
 
-// Runs on every push to main. When plugin.json's version has no tag yet, tags
-// the commit that set that version v<version> and publishes a GitHub release.
-// That is HEAD unless the release's own run was cancelled or failed, so a later
-// push still tags the release. The marketplace entry already points at that
-// tag, so fresh installs fail until it exists: tag first, fast.
+// Runs on every push to main, which only a release PR merge makes. When
+// plugin.json's version has no tag yet, tags the commit that set that version
+// v<version> and publishes a GitHub release. The marketplace entry already
+// points at that tag, so fresh installs fail until it exists: tag first, fast.
 const PLUGIN = ".claude-plugin/plugin.json";
 const root = process.argv[2] ?? ".";
 

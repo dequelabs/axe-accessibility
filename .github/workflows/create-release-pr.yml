@@ -31,7 +31,7 @@ jobs:
       - name: Check that main is merged into develop
         run: |
           if ! git merge-base --is-ancestor origin/main HEAD; then
-            echo "::error::main is not merged into develop. Merge the open 'main -> develop' sync PR, then re-run this workflow."
+            echo "::error::main is not merged into develop. Merge the open 'chore: Merge main into develop' PR with a merge commit, or run the Sync branches workflow to open a new one, then re-run this workflow."
             exit 1
           fi
       - uses: ./.github/actions/deps
