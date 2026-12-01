@@ -50,6 +50,8 @@ function check({
   into = "develop",
   from = "dequelabs/axe-accessibility",
   base: baseFiles = manifests("0.3.2"),
+  released,
+  env = {},
 }) {
   const dir = mkdtempSync(join(tmpdir(), "release-pr-"));
   git(dir, "init", "-q", "-b", "main");
@@ -59,6 +61,14 @@ function check({
   git(dir, "add", "-A");
   git(dir, "commit", "-qm", "base");
   const base = git(dir, "rev-parse", "HEAD");
+  let main = base;
+  if (released) {
+    write(dir, released);
+    git(dir, "add", "-A");
+    git(dir, "commit", "-qm", "release");
+    main = git(dir, "rev-parse", "HEAD");
+    git(dir, "reset", "-q", "--hard", base);
+  }
   write(dir, changes);
   git(dir, "add", "-A");
   git(dir, "commit", "-qm", "head", "--allow-empty");
@@ -70,8 +80,10 @@ function check({
       BASE_REF: into,
       HEAD_REF: branch,
       HEAD_REPO: from,
+      MAIN: main,
       PR_TITLE: title,
       REPO: "dequelabs/axe-accessibility",
+      ...env,
     },
   });
 }
@@ -126,21 +138,42 @@ test("fails a release PR into develop instead of main", () => {
 test("passes the sync PR that merges main back into develop after a release", () => {
   const result = check({
     changes: release040,
+    released: release040,
     branch: "main",
-    title: "chore: merge main into develop",
+    title: "chore: Merge main into develop",
   });
   assert.equal(result.status, 0, result.stderr);
 });
 
-test("fails a version bump from a fork's main into develop", () => {
+test("passes a branch that resolves a conflicted sync PR by merging main into develop", () => {
+  const result = check({
+    changes: release040,
+    released: release040,
+    branch: "merge-main",
+    title: "chore: Merge main into develop",
+  });
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test("fails a version bump from main into develop that main hasn't released", () => {
   const result = check({
     changes: release040,
     branch: "main",
     title: "chore: Merge main into develop",
-    from: "someone/axe-accessibility",
   });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /0\.3\.2 -> 0\.4\.0/);
+});
+
+test("fails a PR into develop that matches main's version but not its marketplace source", () => {
+  const result = check({
+    changes: manifests("0.4.0", "v0.4.0", "https://example.test/fork.git"),
+    released: release040,
+    branch: "merge-main",
+    title: "chore: Merge main into develop",
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /fork\.git/);
 });
 
 test("fails a release PR into main from a fork", () => {
@@ -264,11 +297,23 @@ test("fails a release PR with no CHANGELOG.md entry for the version", () => {
   assert.match(result.stderr, /CHANGELOG\.md has no entry for 0\.4\.0/);
 });
 
-test("fails without the PR context it needs", () => {
-  const result = spawnSync(process.execPath, [script, tmpdir()], {
-    encoding: "utf8",
-    env: { ...process.env, BASE: "", BASE_REF: "", HEAD_REF: "", PR_TITLE: "" },
+for (const name of [
+  "BASE",
+  "BASE_REF",
+  "HEAD_REF",
+  "HEAD_REPO",
+  "MAIN",
+  "PR_TITLE",
+  "REPO",
+]) {
+  test(`fails without ${name}`, () => {
+    const result = check({
+      changes: { "README.md": "docs" },
+      branch: "fix-typo",
+      title: "docs: Fix a typo",
+      env: { [name]: "" },
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /must all be set/);
   });
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /BASE/);
-});
+}

@@ -7,10 +7,11 @@ import { readChangelogSection } from "./changelog-section.mjs";
 // the marketplace entry's source. Users get a new copy only when the
 // version changes, and the ref picks which tag they get, so a stray change to
 // either would ship work outside the release flow. The plugin directory serves
-// main, so release PRs are also the only PRs that may merge into it. The one
-// other PR that brings a version change is the sync PR merging main back into
-// develop after a release. Both are identified by branch name, which a fork
-// can copy, so only branches in this repo count.
+// main, so release PRs are also the only PRs that may merge into it. Release
+// PRs are identified by branch name, which a fork can copy, so only branches in
+// this repo count. A PR into develop may bring the version and source up to
+// main's: that releases nothing new. Checking the result rather than the branch
+// lets a conflicted sync PR be resolved on a branch off develop.
 const PLUGIN = ".claude-plugin/plugin.json";
 const MARKETPLACE = ".claude-plugin/marketplace.json";
 
@@ -20,6 +21,7 @@ const {
   BASE_REF: into,
   HEAD_REF: branch,
   HEAD_REPO: from,
+  MAIN: main,
   PR_TITLE: title,
   REPO: repo,
 } = process.env;
@@ -29,15 +31,10 @@ function fail(lines) {
   process.exit(1);
 }
 
-if (!base || !into || !branch || !from || !title || !repo) {
+if (!base || !into || !branch || !from || !main || !title || !repo) {
   fail([
-    "BASE, BASE_REF, HEAD_REF, HEAD_REPO, PR_TITLE, and REPO must all be set.",
+    "BASE, BASE_REF, HEAD_REF, HEAD_REPO, MAIN, PR_TITLE, and REPO must all be set.",
   ]);
-}
-
-if (into === "develop" && branch === "main" && from === repo) {
-  console.log("Sync PR merging main back into develop.");
-  process.exit(0);
 }
 
 function readAt(revision, path) {
@@ -80,6 +77,13 @@ if (before.source !== after.source) {
 }
 
 if (into !== "main") {
+  if (
+    changes.length > 0 &&
+    JSON.stringify(after) === JSON.stringify(released(main))
+  ) {
+    console.log("This PR brings main's release into develop.");
+    process.exit(0);
+  }
   if (changes.length === 0) {
     console.log("This PR doesn't change the released version.");
     process.exit(0);
