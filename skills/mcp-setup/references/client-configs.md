@@ -2,10 +2,10 @@
 
 Two independent choices: **distribution** (npm or Docker) and **auth** (API key or OAuth). Pick the shape, then drop it into the client block below. In every snippet the server is named `axe-mcp-server`, which is also the tool prefix (e.g. `mcp__axe-mcp-server__analyze`).
 
-- **npm:** package `axe-mcp-server` (**unscoped** — `@deque/axe-mcp-server` does not exist), pinned to **`axe-mcp-server@1.6.0`** and `@deque/axe-auth@1.6.0`. Requires Node >= 22.19.0 and a one-time Chromium install, with Playwright **pinned** to the version the server ships (`npx -y playwright@1.62.1 install chromium`) — the server does not download a browser itself, and an unpinned install can fetch an unsupported Chromium revision.
-- **Docker:** public image `dequesystems/axe-mcp-server:v1.6.0` (anonymously pullable — no `docker login` required), the same server release as the npm pin.
+- **npm:** package `axe-mcp-server` (**unscoped** — `@deque/axe-mcp-server` does not exist), pinned to **`axe-mcp-server@1.10.0`** and `@deque/axe-auth@1.10.0`. Requires Node >= 22.19.0 and a one-time Chromium install, with Playwright **pinned** to the version the server ships (`npx -y playwright@1.65.0 install chromium`) — the server does not download a browser itself, and an unpinned install can fetch an unsupported Chromium revision.
+- **Docker:** public image `dequesystems/axe-mcp-server:v1.10.0` (anonymously pullable — no `docker login` required), the same server release as the npm pin.
 
-> **Why every shape pins an exact version.** The plugin's guidance documents server 1.6.0's response shapes — for example, guided-test results keyed by tool name under `data.igt`. An exact pin (the npm version or the Docker image tag) keeps the running server matched to that guidance and to what was reviewed, and the Playwright pin (`1.62.1`) is the version that server release depends on, so the browser always matches. Never swap in a range, `@latest`, or `:latest`.
+> **Why every shape pins an exact version.** The plugin's guidance documents server 1.10.0's response shapes — for example, guided-test results keyed by tool name under `data.igt`. An exact pin (the npm version or the Docker image tag) keeps the running server matched to that guidance and to what was reviewed, and the Playwright pin (`1.65.0`) is the version that server release depends on, so the browser always matches. Never swap in a range, `@latest`, or `:latest`.
 >
 > If the server and this guidance ever disagree, the server wins: it generates its own tool descriptions and schemas at runtime, so the agent always sees the live shape. `serverInfo.version` in the MCP `initialize` response reports what is actually running.
 
@@ -23,7 +23,7 @@ Shapes 1–3 are npm, 4–6 are Docker. Later sections refer to these by number.
 {
   "type": "stdio",
   "command": "npx",
-  "args": ["-y", "axe-mcp-server@1.6.0"],
+  "args": ["-y", "axe-mcp-server@1.10.0"],
   "env": { "AXE_API_KEY": "${AXE_API_KEY}" }
 }
 ```
@@ -34,7 +34,7 @@ Shapes 1–3 are npm, 4–6 are Docker. Later sections refer to these by number.
 {
   "type": "stdio",
   "command": "sh",
-  "args": ["-c", "unset AXE_API_KEY; export AXE_ACCESS_TOKEN=\"$(npx -y @deque/axe-auth@1.6.0 token)\"; exec npx -y axe-mcp-server@1.6.0"]
+  "args": ["-c", "unset AXE_API_KEY; export AXE_ACCESS_TOKEN=\"$(npx -y @deque/axe-auth@1.10.0 token)\"; exec npx -y axe-mcp-server@1.10.0"]
 }
 ```
 
@@ -50,7 +50,7 @@ Serves both auth methods with one config — **npm only**; Docker needs shape 6.
 {
   "type": "stdio",
   "command": "sh",
-  "args": ["-c", "unset AXE_ACCESS_TOKEN; [ -n \"$AXE_API_KEY\" ] || unset AXE_API_KEY; T=\"$(npx -y @deque/axe-auth@1.6.0 token 2>/dev/null)\"; if [ -n \"$T\" ]; then unset AXE_API_KEY; export AXE_ACCESS_TOKEN=\"$T\"; fi; exec npx -y axe-mcp-server@1.6.0"]
+  "args": ["-c", "unset AXE_ACCESS_TOKEN; [ -n \"$AXE_API_KEY\" ] || unset AXE_API_KEY; T=\"$(npx -y @deque/axe-auth@1.10.0 token 2>/dev/null)\"; if [ -n \"$T\" ]; then unset AXE_API_KEY; export AXE_ACCESS_TOKEN=\"$T\"; fi; exec npx -y axe-mcp-server@1.10.0"]
 }
 ```
 
@@ -62,7 +62,7 @@ The plugin's own `.mcp.json` runs the same logic from `scripts/start-axe-mcp-ser
 {
   "type": "stdio",
   "command": "docker",
-  "args": ["run", "--add-host=host.docker.internal:host-gateway", "-i", "--rm", "-e", "AXE_API_KEY", "-e", "AXE_SERVER_URL", "dequesystems/axe-mcp-server:v1.6.0"]
+  "args": ["run", "--add-host=host.docker.internal:host-gateway", "-i", "--rm", "-e", "AXE_API_KEY", "-e", "AXE_SERVER_URL", "dequesystems/axe-mcp-server:v1.10.0"]
 }
 ```
 
@@ -72,7 +72,7 @@ The plugin's own `.mcp.json` runs the same logic from `scripts/start-axe-mcp-ser
 {
   "type": "stdio",
   "command": "sh",
-  "args": ["-c", "export AXE_ACCESS_TOKEN=\"$(npx -y @deque/axe-auth@1.6.0 token 2>/dev/null)\"; exec docker run --add-host=host.docker.internal:host-gateway -i --rm -e AXE_ACCESS_TOKEN -e AXE_SERVER_URL dequesystems/axe-mcp-server:v1.6.0"]
+  "args": ["-c", "export AXE_ACCESS_TOKEN=\"$(npx -y @deque/axe-auth@1.10.0 token 2>/dev/null)\"; exec docker run --add-host=host.docker.internal:host-gateway -i --rm -e AXE_ACCESS_TOKEN -e AXE_SERVER_URL dequesystems/axe-mcp-server:v1.10.0"]
 }
 ```
 
@@ -82,7 +82,7 @@ The plugin's own `.mcp.json` runs the same logic from `scripts/start-axe-mcp-ser
 {
   "type": "stdio",
   "command": "sh",
-  "args": ["-c", "T=\"$(npx -y @deque/axe-auth@1.6.0 token 2>/dev/null)\"; if [ -n \"$T\" ]; then exec docker run --add-host=host.docker.internal:host-gateway -i --rm -e AXE_ACCESS_TOKEN=\"$T\" -e AXE_SERVER_URL dequesystems/axe-mcp-server:v1.6.0; else exec docker run --add-host=host.docker.internal:host-gateway -i --rm -e AXE_API_KEY -e AXE_SERVER_URL dequesystems/axe-mcp-server:v1.6.0; fi"]
+  "args": ["-c", "T=\"$(npx -y @deque/axe-auth@1.10.0 token 2>/dev/null)\"; if [ -n \"$T\" ]; then exec docker run --add-host=host.docker.internal:host-gateway -i --rm -e AXE_ACCESS_TOKEN=\"$T\" -e AXE_SERVER_URL dequesystems/axe-mcp-server:v1.10.0; else exec docker run --add-host=host.docker.internal:host-gateway -i --rm -e AXE_API_KEY -e AXE_SERVER_URL dequesystems/axe-mcp-server:v1.10.0; fi"]
 }
 ```
 
@@ -173,9 +173,9 @@ Provide credentials via the `env` object here since Desktop does not inherit a s
 
 ### Either distribution
 
-- **401 / auth errors:** with the Claude Code plugin, confirm the **Axe API key** option is filled in under `/plugin` (manage axe-accessibility — it is not in `/config`); with any other client, confirm `AXE_API_KEY` is exported in the client's launch environment. For OAuth, confirm that `npx -y @deque/axe-auth@1.6.0 token` prints a token (re-run `login` if not).
+- **401 / auth errors:** with the Claude Code plugin, confirm the **Axe API key** option is filled in under `/plugin` (manage axe-accessibility — it is not in `/config`); with any other client, confirm `AXE_API_KEY` is exported in the client's launch environment. For OAuth, confirm that `npx -y @deque/axe-auth@1.10.0 token` prints a token (re-run `login` if not).
 - **Server exits immediately at startup:** most often both `AXE_API_KEY` and `AXE_ACCESS_TOKEN` are set. Under npm this happens silently via inherited environment — see the `unset` note above.
-- **OAuth token expired:** since 1.4.0 the error tells you what to do — re-authenticate with `npx -y @deque/axe-auth@1.6.0 login` and restart the MCP server connection.
+- **OAuth token expired or sign-in rejected:** the error says what to do. With the OAuth shapes above, restarting the MCP server connection is enough to fetch a fresh token, because each start runs `axe-auth token`. If `npx -y @deque/axe-auth@1.10.0 token` no longer prints a token, sign in again with `npx -y @deque/axe-auth@1.10.0 login` (with `--server <url>` for private cloud or on-prem) first, then restart.
 - **Long sessions:** if calls start failing after hours, restart the MCP server connection to force a token refresh.
 - **A newly enabled feature doesn't show up (e.g. `analyze` has no `advancedRules` parameter after Advanced Rules were turned on):** the server resolves feature flags **once at startup**, before it accepts a connection, and never emits `tools/list_changed`. So the advertised schema is fixed for the life of the process, and clients cache it on top of that. **Fully quit and relaunch the client** — in VS Code, "Restart Server" alone is not enough; a complete quit and relaunch is. Then start a new chat session, since the tool list handed to the model can be cached per session. Verify with `LOG_LEVEL=debug` and look for the `Fetched feature flags` line in the client's MCP output.
 - **`Selector did not match any element on the page`:** an `analyze` `selector` matched nothing, which fails the whole scan. Confirm the selector exists (or omit it) rather than guessing.
@@ -191,8 +191,8 @@ Provide credentials via the `env` object here since Desktop does not inherit a s
 
 ### Docker only
 
-- **Server not listed / won't connect:** ensure Docker Desktop is running and the image is pulled (`docker pull dequesystems/axe-mcp-server:v1.6.0`).
+- **Server not listed / won't connect:** ensure Docker Desktop is running and the image is pulled (`docker pull dequesystems/axe-mcp-server:v1.10.0`).
 - **`Failed to resolve an IP address for "host.docker.internal"`:** the `docker run` args are missing `--add-host=host.docker.internal:host-gateway`. Add it (most common on Linux) and restart the server.
 - **`net::ERR_CONNECTION_REFUSED` scanning a local dev server:** the dev server is bound only to `127.0.0.1` and is unreachable from the container. Restart it listening on all interfaces, e.g. `npm run dev -- --host=0.0.0.0`. (Switching to the npm distribution avoids this class of problem entirely.)
 - **`AXE_CHROME_PATH` set:** remove it — it fails at startup under Docker.
-- **Features documented but missing:** a Docker config keeps whatever tag it was written with. Compare `serverInfo.version` from the MCP `initialize` response with `1.6.0`; if they differ (including a config still on `:latest`), change the image to `dequesystems/axe-mcp-server:v1.6.0` and restart the connection.
+- **Features documented but missing:** a Docker config keeps whatever tag it was written with. Compare `serverInfo.version` from the MCP `initialize` response with `1.10.0`; if they differ (including a config still on `:latest`), change the image to `dequesystems/axe-mcp-server:v1.10.0` and restart the connection.

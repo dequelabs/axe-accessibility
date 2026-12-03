@@ -1,10 +1,11 @@
 name: Release PR
 
-# Only a release PR may change the released version. Runs on title edits too,
-# since the title is part of what identifies a release PR.
+# Only a release PR may change the released version or merge into main. Runs on
+# title edits too, since the title is part of what identifies a release PR.
 on:
   pull_request:
     branches:
+      - develop
       - main
     types:
       - opened
@@ -29,5 +30,9 @@ jobs:
       - run: node scripts/check-release-pr.mjs
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
+          BASE_REF: ${{ github.base_ref }}
           HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          MAIN: origin/main
           PR_TITLE: ${{ github.event.pull_request.title }}
+          REPO: ${{ github.repository }}

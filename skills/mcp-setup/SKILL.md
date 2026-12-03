@@ -15,21 +15,21 @@ The one universal prerequisite is an **Axe DevTools for Web** subscription whose
 
 Ask which to use (`AskUserQuestion`). **Recommend npm for local development** — it is the default the plugin ships.
 
-- **npm (recommended)** — runs as a local Node process via `npx -y axe-mcp-server@1.6.0`. Requires **Node.js >= 22.19.0** and a one-time Chromium install with Playwright pinned to that server release's version (below). Reaches `localhost` dev servers **directly**, with none of the container networking workarounds Docker needs.
-- **Docker** — runs as a container from `dequesystems/axe-mcp-server:v1.6.0`. Requires Docker installed and running. Better when the user wants isolation, has no Node toolchain, or is standardizing CI images. Needs `--add-host` plumbing to reach the host's dev server.
+- **npm (recommended)** — runs as a local Node process via `npx -y axe-mcp-server@1.10.0`. Requires **Node.js >= 22.19.0** and a one-time Chromium install with Playwright pinned to that server release's version (below). Reaches `localhost` dev servers **directly**, with none of the container networking workarounds Docker needs.
+- **Docker** — runs as a container from `dequesystems/axe-mcp-server:v1.10.0`. Requires Docker installed and running. Better when the user wants isolation, has no Node toolchain, or is standardizing CI images. Needs `--add-host` plumbing to reach the host's dev server.
 
-Both distributions are pinned to the same server release: `axe-mcp-server@1.6.0` on npm and the `v1.6.0` image tag on Docker. The exact version matches the guidance and what was reviewed; new server releases arrive with plugin updates. A Docker config is copied, not bundled, so it keeps its tag until the user edits it after a plugin update. Keep exact versions (never a range, `@latest`, or `:latest`) in any config you write.
+Both distributions are pinned to the same server release: `axe-mcp-server@1.10.0` on npm and the `v1.10.0` image tag on Docker. The exact version matches the guidance and what was reviewed; new server releases arrive with plugin updates. A Docker config is copied, not bundled, so it keeps its tag until the user edits it after a plugin update. Keep exact versions (never a range, `@latest`, or `:latest`) in any config you write.
 
-This guidance documents server 1.6.0's response shapes. Within 1.x those stay compatible, and the server's own tool descriptions win if they ever disagree.
+This guidance documents server 1.10.0's response shapes. Within 1.x those stay compatible, and the server's own tool descriptions win if they ever disagree.
 
 Verify the chosen prerequisite before writing config:
 
 - npm: `node --version` (must be >= 22.19.0), then install the browser. **The server does not download it for you**, and skipping this is the most common first-run failure.
 
-  **Pin Playwright to the version the server ships.** Installing Playwright without a version resolves to its latest release, which can install a Chromium revision the server doesn't support. Install the version `axe-mcp-server@1.6.0` depends on:
+  **Pin Playwright to the version the server ships.** Installing Playwright without a version resolves to its latest release, which can install a Chromium revision the server doesn't support. Install the version `axe-mcp-server@1.10.0` depends on:
 
   ```sh
-  npx -y playwright@1.62.1 install chromium
+  npx -y playwright@1.65.0 install chromium
   ```
 
   If a scan later fails with `Chromium is not installed`, run the install command that error message prints, verbatim: it names the version the running server actually expects, which is authoritative over anything precomputed.
@@ -58,8 +58,8 @@ Ask which method to use (`AskUserQuestion`):
 
 ### OAuth path
 
-1. Log in: `npx -y @deque/axe-auth@1.6.0 login` (add `--server <url>` for private cloud / on-prem). This opens a browser for the PKCE flow and stores tokens in the OS keychain (macOS Keychain, Windows Credential Manager, Linux Secret Service). Requires Node 22 LTS+.
-2. Verify a token can be minted: `npx -y @deque/axe-auth@1.6.0 token` should print a token. Logout later with `npx -y @deque/axe-auth@1.6.0 logout`.
+1. Log in: `npx -y @deque/axe-auth@1.10.0 login` (add `--server <url>` for private cloud / on-prem). This opens a browser for the PKCE flow and stores tokens in the OS keychain (macOS Keychain, Windows Credential Manager, Linux Secret Service). Requires Node 22 LTS+.
+2. Verify a token can be minted: `npx -y @deque/axe-auth@1.10.0 token` should print a token. Logout later with `npx -y @deque/axe-auth@1.10.0 logout`.
 
 > **npm + OAuth needs an explicit `unset`.** Under Docker, credentials are passed with explicit `-e` flags, so an inherited `AXE_API_KEY` never reaches the server. The npm distribution inherits the whole shell environment — so if the user has `AXE_API_KEY` exported _and_ an OAuth session, both variables reach the server and it fails at startup. Any npm+OAuth config must `unset AXE_API_KEY` when it sets `AXE_ACCESS_TOKEN`. The bundled config does this.
 
