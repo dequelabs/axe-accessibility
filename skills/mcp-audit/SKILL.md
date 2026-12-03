@@ -66,7 +66,7 @@ For `modal`, use a trigger or modal selector the user named — ask if they did 
 Read the results in this order:
 
 1. **`data.igt.upgradeRequired === true`** — free tier. Relay `data.igt.message`, continue the loop on `data.axe` alone, and say guided tests were not run.
-2. **Each `data.igt.<tool>.status`** — `"error"` means report "the `<tool>` test failed: `<error>`" and carry on. `"complete"` means use its `issues` (count with `issues.length`, not `igtElements`).
+2. **Each `data.igt.<tool>.status`** — `"error"` means report "the `<tool>` test failed: `<error>`" and carry on. `"complete"` means use its `issues` (count with `issues.length`, not `igtElements`). `"analysis_failed"` means the AI analyzed none of the test's elements: do not report the test as passing, relay its `error`, and still use any `issues` it carries.
 3. **`terminatedReason`** — results may be partial. After a `keyboard-trap`, elements past the trap were never tested. After `insufficient-credits`, stop running guided tests.
 
 Guided-test issues have a **different shape** — `help`, `summary`, `impact`, `rule`, `selector`, `source`, `manifestGuide`, `aiReasoning`, with no `description`/`helpText` — so map `remediation` from `summary` + `help` + `aiReasoning`. Their `rule` values are IGT IDs (`keyboard-inaccessible`, `aria-name-missing-incorrect`, `focus-modal-none`, ...); pass them through as-is. Batch them into the **same** `remediate` call as the axe issues.

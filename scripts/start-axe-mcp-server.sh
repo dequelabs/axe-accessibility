@@ -5,11 +5,11 @@
 
 unset AXE_ACCESS_TOKEN
 
-token=$(npx -y @deque/axe-auth@1.6.0 token 2>/dev/null)
+token=$(npx -y @deque/axe-auth@1.10.0 token 2>/dev/null)
 if [ -n "$token" ]; then
   unset AXE_API_KEY
   AXE_ACCESS_TOKEN=$token
   export AXE_ACCESS_TOKEN
 fi
 
-exec npx -y axe-mcp-server@1.6.0
+exec npx -y axe-mcp-server@1.10.0

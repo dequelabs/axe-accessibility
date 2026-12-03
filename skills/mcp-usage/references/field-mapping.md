@@ -1,6 +1,6 @@
 # Tool output -> remediate field mapping
 
-All shapes below are the wire format of Axe MCP Server 1.6.0, the release this guidance was written against. The bundled config and the documented Docker image pin exactly that version; a hand-written config may run a different one. The server generates its own tool descriptions and schemas at runtime, so those are authoritative if they ever disagree with this file — check `serverInfo.version` from `initialize` to see what is running.
+All shapes below are the wire format of Axe MCP Server 1.10.0, the release this guidance was written against. The bundled config and the documented Docker image pin exactly that version; a hand-written config may run a different one. The server generates its own tool descriptions and schemas at runtime, so those are authoritative if they ever disagree with this file — check `serverInfo.version` from `initialize` to see what is running.
 
 ## `analyze` response
 
@@ -12,7 +12,7 @@ All shapes below are the wire format of Axe MCP Server 1.6.0, the release this g
 }
 ```
 
-`advancedRules` reports the **resolved** preset and which input won. `source` is one of `tool_arg`, `env_var`, `org_default`, `org_policy_locked` (fixed org policy rejected your override), `tier_locked` (free tier — cannot be enabled), or `unavailable` (not enabled for this caller, or the entitlement lookup failed). Precedence is parameter > `AXE_ADVANCED_RULES` > org policy, except a fixed policy and the free-tier gate override everything. A `value` of `disabled` with `tier_locked`/`unavailable` means the scan was axe-core only and contains no `isAdvanced` findings — a licensing state, not a clean page.
+`advancedRules` reports the **resolved** preset and which input won. `source` is one of `tool_arg`, `env_var`, `org_default`, `org_policy_locked` (fixed org policy rejected your override), `tier_locked` (free tier — cannot be enabled), `unavailable` (not enabled for this caller, or the entitlement lookup failed), or `evaluation_failed` (Advanced Rules were on but their evaluation failed this time; `value` is then `disabled`). Precedence is parameter > `AXE_ADVANCED_RULES` > org policy, except a fixed policy and the free-tier gate override everything. A `value` of `disabled` with `tier_locked`/`unavailable` means the scan was axe-core only and contains no `isAdvanced` findings — a licensing state, not a clean page. With `evaluation_failed` there are no `isAdvanced` findings either, but only because that evaluation failed.
 
 Note that on accounts where Advanced Rules are not enabled, the server also **removes `advancedRules` from `analyze`'s published input schema**, so the parameter is absent from the tool definition and passing it is ignored without error.
 
@@ -93,10 +93,11 @@ Test `data.igt.upgradeRequired === true` **before** reading any tool key. When i
 
 Every tool entry has the same shape. Check `status` first:
 
-| `status`     | Carries                                              | What to do                                                                                                                              |
-| ------------ | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `"complete"` | `issues`, `igtElements`, optional `terminatedReason` | Read the issues.                                                                                                                        |
-| `"error"`    | `error` (string)                                     | Report "the `<tool>` test failed: `<error>`". It does **not** make the call an error and does not affect `data.axe` or the other tools. |
+| `status`            | Carries                                                                                 | What to do                                                                                                                                                                                                                                           |
+| ------------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `"complete"`        | `issues`, `igtElements`, optional `terminatedReason`, optional `unanalyzedElementCount` | Read the issues. `unanalyzedElementCount`, when present, is how many elements the AI could not analyze.                                                                                                                                              |
+| `"analysis_failed"` | `error` (string), `issues`, `igtElements`, optional `terminatedReason`                  | The AI could analyze **none** of the test's elements, so its AI-based checks did not run. Never report the test as passing. Relay `error` (it says what to try next) and still report any `issues`, which come from checks that did not need the AI. |
+| `"error"`           | `error` (string)                                                                        | Report "the `<tool>` test failed: `<error>`". It does **not** make the call an error and does not affect `data.axe` or the other tools.                                                                                                              |
 
 Phased selection adds three more statuses on `interactive-elements` only — see "Phased selection" below.
 
@@ -115,7 +116,9 @@ Phased selection adds three more statuses on `interactive-elements` only — see
 
 A `modal` run without `modalTriggerSelector` **always** ends with `dismissibility-unavailable`. That is expected, not a failure — but it means an empty `issues` list says nothing about dismissal or focus restoration. Report it as a structural check only.
 
-If the organization has machine learning disabled in its settings, every requested tool comes back as `status: "error"` explaining that guided tests require ML.
+If the organization has AI-Powered Features disabled in Axe Configuration, every requested tool comes back as `status: "error"` explaining that automated guided tests require AI, and the same explanation appears in the response's `messages`.
+
+A `modal` result that carries `modalIdentifiedByFallback: true` means the test could not recognize a modal and assessed the `modalSelector` element instead. That element may not be a modal, so an empty `issues` list from that run is weaker evidence. When the field is absent, report the run normally.
 
 ### Shape of a guided-test issue
 
@@ -123,8 +126,8 @@ All three tools emit the same issue shape. **It differs from `analyze` issues �
 
 - `rule` — an **IGT** rule ID, not an axe-core one. Pass it to `remediate` unchanged. Known IDs (not exhaustive):
   - `keyboard`: `keyboard-inaccessible`, `focus-indicator-missing`, `focus-on-hidden-item`, `contrast-link-infocus-4.5-1`, `keyboard-trap`
-  - `interactive-elements`: `aria-role-missing`, `aria-name-missing-incorrect`
-  - `modal`: `custom-dialog`, `focus-modal-none`, `focus-modal-moves-outside`
+  - `interactive-elements`: `aria-role-missing`, `aria-name-missing-incorrect`, `aria-state-property-missing`
+  - `modal`: `custom-dialog`, `focus-modal-none`, `focus-modal-moves-outside`, `modal-no-esc`, `focus-modal-not-returned`
 - `help` — short statement of the failure ("Keyboard focus is not placed on opened modal").
 - `summary` — the fuller description of what is wrong.
 - `source` — the element's HTML. Maps to `elementHtml`. **Can be an empty string — see the warning below.**
@@ -135,7 +138,7 @@ All three tools emit the same issue shape. **It differs from `analyze` issues �
 
   **Expect it to be `null` often, and never read anything into its absence.** Two independent reasons it goes missing:
 
-  1. **Only three rules ever populate it** — `aria-role-missing`, `keyboard-inaccessible`, and `keyboard-trap`. Every other guided-test rule, including all of the `modal` rules and `focus-indicator-missing`, is deterministic and resolves to `null` by construction.
+  1. **Only the AI-judged rules populate it** — `keyboard-inaccessible`, `keyboard-trap`, and `aria-role-missing` from `keyboard`; `aria-name-missing-incorrect`, `aria-role-missing`, and `aria-state-property-missing` from `interactive-elements`; `modal-no-esc` and `focus-modal-not-returned` from `modal`. Every other guided-test rule, including `focus-indicator-missing` and the other `modal` rules, is deterministic and resolves to `null` by construction.
   2. **MCP runs request a lean AI response upstream.** The analysis service makes its reasoning fields optional when the caller asks for the trimmed response, which is what the MCP path does. The server builds `aiReasoning` by collapsing the rule's AI _suggestion_ and _reasoning_, so on a lean run it can degrade to the suggestion alone, or to `null` even for one of the three rules above.
 
   So a `null` `aiReasoning` means "no explanation came back", never "the AI had no concerns". Do not report its absence as evidence the element is fine, and do not retry the scan to try to obtain it.
@@ -161,7 +164,7 @@ Phased selection lets the user choose which elements the `interactive-elements` 
 
    Show the candidates to the user and let them choose. `componentGroups` groups repeated components so the user can pick a whole group at once.
 
-2. `analyze({ url, igtTools: ["interactive-elements"], sessionID, selectedIDs: [<vnodeId>, ...] })` — resumes the same paused run and returns `status: "complete"` for exactly those elements. **`data.axe` is absent on this call**, because the axe results came back on call 1. Every parameter other than `url`, `igtTools`, `sessionID`, and `selectedIDs` is ignored.
+2. `analyze({ url, igtTools: ["interactive-elements"], sessionID, selectedIDs: [<vnodeId>, ...] })` — resumes the same paused run and returns `status: "complete"` for exactly those elements (or `"analysis_failed"` when the AI could analyze none of them). **`data.axe` is absent on this call**, because the axe results came back on call 1. Every parameter other than `url`, `igtTools`, `sessionID`, and `selectedIDs` is ignored.
 
 - `status: "invalid_selection"` (with `unknownIDs`) — a selected ID was not offered. The session stays paused; retry with offered IDs only.
 - `status: "session_expired"` — the session is unknown, has timed out (a few minutes idle), or **was already resumed**. Each session can be resumed once. Start over with `interactive: true`.
@@ -200,7 +203,9 @@ Response:
 
 Correlate by `id`, not by position. Check `status` on every entry — batches can partially fail.
 
-On a free-tier account, `remediate` returns an upgrade prompt **instead of the array**: `{ "data": { "upgradeRequired": true, "tool": "remediate", "reason": "enterprise-feature", "message": "...", "upgradeUrl": "..." } }`. Check `data.upgradeRequired === true` before iterating, and relay `data.message` to the user. `code_fix` is a suggested snippet derived only from the `elementHtml` you sent; adapt it to the real component rather than pasting it.
+On a free-tier account, `remediate` returns an upgrade prompt **instead of the array**: `{ "data": { "upgradeRequired": true, "tool": "remediate", "reason": "enterprise-feature", "message": "...", "upgradeUrl": "..." } }`. Check `data.upgradeRequired === true` before iterating, and relay `data.message` to the user.
+
+When the organization is out of AI credits or has AI-Powered Features disabled, `remediate` returns the array, but **every** entry is `status: "error"` with the same `error.code` (`insufficient_tokens` or `ai_disabled`), and a top-level `messages` array explains why. Relay that message once rather than per issue, and do not retry the batch. `code_fix` is a suggested snippet derived only from the `elementHtml` you sent; adapt it to the real component rather than pasting it.
 
 ## Worked example
 

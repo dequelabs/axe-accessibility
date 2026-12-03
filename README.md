@@ -2,7 +2,7 @@
 
 Deque's accessibility toolkit for coding agents — get set up fast and teach your coding agent to ship accessible UI.
 
-**v1 focuses on the [Axe MCP Server](https://docs.deque.com/devtools-server/4.0.0/en/axe-mcp-server)** (documented against **1.6.0**) and its `analyze` and `remediate` tools, including guided tests run through `analyze`. They're wrapped in a smooth onboarding + usage workflow. The plugin is the umbrella for Deque's agent-facing accessibility capabilities; more will be added over time.
+**v1 focuses on the [Axe MCP Server](https://docs.deque.com/devtools-server/4.0.0/en/axe-mcp-server)** (documented against **1.10.0**) and its `analyze` and `remediate` tools, including guided tests run through `analyze`. They're wrapped in a smooth onboarding + usage workflow. The plugin is the umbrella for Deque's agent-facing accessibility capabilities; more will be added over time.
 
 - **Wire up the server** for your IDE/MCP client — your choice of distribution (npm or Docker) and authentication (API key or OAuth 2.0).
 - **Teach your agent** to run the mandatory **analyze → remediate → verify** loop on every UI change, with correct batching and field mapping.
@@ -11,30 +11,30 @@ Deque's accessibility toolkit for coding agents — get set up fast and teach yo
 
 ## What's included
 
-| Component                                      | Type            | What it does                                                                                                                                                                                                                                                                                      |
-| ---------------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `mcp-usage`                                    | Skill (auto)    | Background knowledge so any agent calls `analyze`/`remediate` correctly (field mapping, guided tests, batching, credit awareness, the workflow). Loads automatically on accessibility tasks.                                                                                                      |
-| `/axe-accessibility:mcp-setup`                 | Skill (command) | Interactive setup: pick distribution (npm or Docker) and auth (API key or OAuth), configure your client, verify the connection.                                                                                                                                                                   |
-| `/axe-accessibility:mcp-generate-instructions` | Skill (command) | Generate/merge agent-instruction files (`CLAUDE.md`, `.github/copilot-instructions.md`, Cursor rules, `AGENTS.md`) that enforce the workflow.                                                                                                                                                     |
-| `/axe-accessibility:mcp-audit`                 | Skill (command) | Drive the loop on a URL: analyze → batched remediate → apply → re-verify until 0 violations or a round cap, plus guided tests when you ask for them.                                                                                                                                              |
-| `.mcp.json`                                    | MCP server      | Ships an auth-agnostic Axe MCP Server entry using the **npm** distribution, started by `scripts/start-axe-mcp-server.sh` and pinned to `axe-mcp-server@1.6.0` and `@deque/axe-auth@1.6.0` — works with either API key or OAuth. Docker needs a different command shape (see `client-configs.md`). |
+| Component                                      | Type            | What it does                                                                                                                                                                                                                                                                                        |
+| ---------------------------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `mcp-usage`                                    | Skill (auto)    | Background knowledge so any agent calls `analyze`/`remediate` correctly (field mapping, guided tests, batching, credit awareness, the workflow). Loads automatically on accessibility tasks.                                                                                                        |
+| `/axe-accessibility:mcp-setup`                 | Skill (command) | Interactive setup: pick distribution (npm or Docker) and auth (API key or OAuth), configure your client, verify the connection.                                                                                                                                                                     |
+| `/axe-accessibility:mcp-generate-instructions` | Skill (command) | Generate/merge agent-instruction files (`CLAUDE.md`, `.github/copilot-instructions.md`, Cursor rules, `AGENTS.md`) that enforce the workflow.                                                                                                                                                       |
+| `/axe-accessibility:mcp-audit`                 | Skill (command) | Drive the loop on a URL: analyze → batched remediate → apply → re-verify until 0 violations or a round cap, plus guided tests when you ask for them.                                                                                                                                                |
+| `.mcp.json`                                    | MCP server      | Ships an auth-agnostic Axe MCP Server entry using the **npm** distribution, started by `scripts/start-axe-mcp-server.sh` and pinned to `axe-mcp-server@1.10.0` and `@deque/axe-auth@1.10.0` — works with either API key or OAuth. Docker needs a different command shape (see `client-configs.md`). |
 
 ## Prerequisites
 
 - An **[Axe DevTools for Web](https://www.deque.com/axe/devtools/pricing/)** subscription — the Bundle plan includes Axe MCP Server access. Without it, the tools will fail to authenticate.
 - **One runtime**, depending on distribution:
-  - **npm (default):** Node.js **>= 22.19.0**, plus a one-time Chromium install. The bundled config runs `npx -y axe-mcp-server@1.6.0`, which does **not** download a browser for you — skip this and every scan fails with `Chromium is not installed`.
+  - **npm (default):** Node.js **>= 22.19.0**, plus a one-time Chromium install. The bundled config runs `npx -y axe-mcp-server@1.10.0`, which does **not** download a browser for you — skip this and every scan fails with `Chromium is not installed`.
 
-    **Install a Chromium the server supports.** Installing Playwright without a version resolves to its latest release, which can install a revision the server doesn't support. Use the Playwright version that `axe-mcp-server@1.6.0` depends on:
+    **Install a Chromium the server supports.** Installing Playwright without a version resolves to its latest release, which can install a revision the server doesn't support. Use the Playwright version that `axe-mcp-server@1.10.0` depends on:
 
     ```sh
-    npx -y playwright@1.62.1 install chromium
+    npx -y playwright@1.65.0 install chromium
     ```
 
     If a scan ever fails with `Chromium is not installed`, run the install command that error message prints, exactly as printed — it names the version the running server expects. See [Choosing a Distribution](https://docs.deque.com/devtools-server/4.0.0/en/choosing-a-distribution) for Linux system-library notes.
 
-  - **Docker:** Docker installed and running. The server is the public image `dequesystems/axe-mcp-server:v1.6.0`, pulled automatically on first launch (no `docker login` required).
-- For **OAuth** on either distribution: Node.js 22 LTS+ (the config runs `npx -y @deque/axe-auth@1.6.0`).
+  - **Docker:** Docker installed and running. The server is the public image `dequesystems/axe-mcp-server:v1.10.0`, pulled automatically on first launch (no `docker login` required).
+- For **OAuth** on either distribution: Node.js 22 LTS+ (the config runs `npx -y @deque/axe-auth@1.10.0`).
 
 ## Distributions
 
@@ -42,17 +42,17 @@ The plugin defaults to **npm**, which is the lower-friction path for local devel
 
 |                      | npm (default)                                                        | Docker                                                                                    |
 | -------------------- | -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Command              | `npx -y axe-mcp-server@1.6.0`                                        | `docker run … dequesystems/axe-mcp-server:v1.6.0`                                         |
+| Command              | `npx -y axe-mcp-server@1.10.0`                                       | `docker run … dequesystems/axe-mcp-server:v1.10.0`                                        |
 | Requires             | Node >= 22.19.0                                                      | Docker daemon running                                                                     |
 | Browser              | one-time Chromium install, Playwright pinned to the server's version | bundled in the image                                                                      |
 | Reaching `localhost` | direct                                                               | needs `--add-host=host.docker.internal:host-gateway`, and a dev server bound to `0.0.0.0` |
-| Updates              | with each plugin release (pinned `1.6.0`)                            | edit the tag in your config after each plugin release (pinned `v1.6.0`)                   |
+| Updates              | with each plugin release (pinned `1.10.0`)                           | edit the tag in your config after each plugin release (pinned `v1.10.0`)                  |
 | `AXE_CHROME_PATH`    | supported                                                            | **fails at startup**                                                                      |
 | Best for             | local development                                                    | isolation, CI images, no Node toolchain                                                   |
 
 > The npm package is **`axe-mcp-server`** — unscoped. `@deque/axe-mcp-server` does not exist; only the auth CLI is scoped (`@deque/axe-auth`).
 
-### Why the server is pinned to `1.6.0`
+### Why the server is pinned to `1.10.0`
 
 Every package the plugin launches with `npx`, and the Docker image it documents, is pinned to an exact version, so what a user installs is exactly what was reviewed for the plugin directory — a range, `@latest`, or `:latest` could pull code that was never scanned. The pin also keeps the server in step with the guidance: the skills document the server's response shapes — for example, guided-test results arriving under `data.igt`, keyed by tool name — and agents follow them literally.
 
@@ -112,7 +112,7 @@ Two distribution paths, not mutually exclusive. Each receives releases different
 Two mechanisms are supported; choose during `/axe-accessibility:mcp-setup`:
 
 - **API key** — create one at the [Axe Account Portal](https://axe.deque.com) (API Keys → "Axe MCP Server" product), then enter it in the plugin's **Axe API key** option. Claude Code asks when you enable the plugin; change it later under `/plugin` (manage axe-accessibility). Sensitive options don't appear in `/config`. It is stored in your system keychain, not in `settings.json`.
-- **OAuth 2.0** — `npx -y @deque/axe-auth@1.6.0 login` (browser PKCE flow; tokens stored in the OS keychain with auto-refresh).
+- **OAuth 2.0** — `npx -y @deque/axe-auth@1.10.0 login` (browser PKCE flow; tokens stored in the OS keychain with auto-refresh).
 
 The bundled `.mcp.json` is **auth-agnostic**: it mints an OAuth token and passes **exactly one** credential — the OAuth `AXE_ACCESS_TOKEN` if you're logged in, otherwise the key from the **Axe API key** option. Leave the option blank if you use OAuth. The bundled config does not read an `AXE_API_KEY` exported in your shell; if you relied on one before 0.3.1, enter it in the option instead. The server rejects having both set, so the config unsets the API key when a token is present. Set `AXE_SERVER_URL` for private cloud / on-prem deployments; see `client-configs.md` for the full environment-variable table (`AXE_ADVANCED_RULES`, `AXE_CHROME_PATH`, `BROWSER_TIMEOUT_MS`, `LOG_LEVEL`).
 
@@ -127,7 +127,7 @@ Since server 1.4.0, `analyze` merges **Advanced Rules** findings (screenshots + 
 
 Tune per scan with the **`advancedRules`** parameter (`precise` | `balanced` | `thorough` | `disabled`, or the `90%`/`70%`/`50%` aliases), or set a server-wide default with **`AXE_ADVANCED_RULES`**. Because the parameter is per scan, plain requests work — "run a11y analysis with thorough advanced rules", "scan with advanced rules disabled" — and the plugin's guidance tells the agent to pass it.
 
-Every `analyze` response reports what actually applied in an `advancedRules` block. Its `source` is worth reading: `tool_arg`/`env_var`/`org_default` say which input won, while `org_policy_locked` means a fixed org policy rejected your override, and `tier_locked`/`unavailable` mean Advanced Rules aren't enabled for the account — so no advanced findings will appear regardless of what you pass. On those accounts the server also drops `advancedRules` from the tool's published schema, so its absence signals entitlement, not an old server.
+Every `analyze` response reports what actually applied in an `advancedRules` block. Its `source` is worth reading: `tool_arg`/`env_var`/`org_default` say which input won, while `org_policy_locked` means a fixed org policy rejected your override, and `tier_locked`/`unavailable` mean Advanced Rules aren't enabled for the account — so no advanced findings will appear regardless of what you pass. `evaluation_failed` means they were on but the evaluation failed for that scan, so it has no advanced findings either. On those accounts the server also drops `advancedRules` from the tool's published schema, so its absence signals entitlement, not an old server.
 
 ## Privacy Policy
 

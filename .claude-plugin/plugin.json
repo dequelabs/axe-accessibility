@@ -26,7 +26,7 @@
     "api_key": {
       "type": "string",
       "title": "Axe API key",
-      "description": "Axe MCP Server API key from the Axe Account Portal (API Keys -> product \"Axe MCP Server\"). Leave blank if you sign in with OAuth (npx -y @deque/axe-auth@1.6.0 login).",
+      "description": "Axe MCP Server API key from the Axe Account Portal (API Keys -> product \"Axe MCP Server\"). Leave blank if you sign in with OAuth (npx -y @deque/axe-auth@1.10.0 login).",
       "sensitive": true,
       "required": false
     }
