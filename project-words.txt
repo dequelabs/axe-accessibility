@@ -21,6 +21,7 @@ remediations
 respawns
 rgaa
 shellcheck
+unanalyzed
 unentitled
 unsets
 versionrc
