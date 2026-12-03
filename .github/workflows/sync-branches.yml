@@ -1,0 +1,46 @@
+name: Sync branches
+
+# Once Release has tagged a release on main, opens a PR merging main back into
+# develop, so develop has the release commit and its tag before the next
+# release. Waiting for the tag matters: the sync PR brings the marketplace entry
+# that points at it. Run it by hand to reopen a sync PR that was closed or
+# squashed.
+on:
+  workflow_run:
+    workflows:
+      - Release
+    types:
+      - completed
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # A manual run doesn't wait for Release, so check for the tag here too.
+      - name: Check that main's release is tagged
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(gh api "repos/${GITHUB_REPOSITORY}/contents/.claude-plugin/plugin.json?ref=main" --jq .content | base64 -d | jq -r .version)
+          if ! gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/v${VERSION}" --silent 2>/dev/null; then
+            echo "::error::v${VERSION} isn't tagged yet. Re-run the Release workflow for main first; it opens the sync PR when it succeeds."
+            exit 1
+          fi
+      # PRs opened with the default GITHUB_TOKEN don't trigger workflows, so the
+      # required checks would never run on the sync PR.
+      - uses: dequelabs/action-sync-branches@d82bde30e91c129b574e671b3779b5d5d0590cc2 # v1.0.3
+        with:
+          github-token: ${{ secrets.PAT }}
+          head: main
+          base: develop
+          pr-title: "chore: Merge main into develop"
+          pr-body: "Merge this PR with a merge commit, not a squash: an admin has to bypass the squash-only rule on develop. Squashing would leave the release commit and its tag off develop, and the next release would conflict with main."
+          pr-team-reviewers: mcp-team

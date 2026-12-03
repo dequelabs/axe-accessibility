@@ -6,7 +6,7 @@ on:
       - main
 
 # Don't cancel a running publish. GitHub can still replace a queued run with a
-# newer one; that run finds and tags the release commit itself.
+# newer one, which tags only its own release; re-run the replaced one by hand.
 concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
