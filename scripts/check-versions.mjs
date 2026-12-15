@@ -30,9 +30,19 @@ const PINS = {
 };
 const SCANNED = new Set([".md", ".json", ".sh", ".yml", ".yaml"]);
 // CHANGELOG.md records past releases, so the pins it mentions are history.
-const SKIPPED = new Set(["pnpm-lock.yaml", "CHANGELOG.md"]);
+const SKIPPED = new Set([
+  "pnpm-lock.yaml",
+  "package-lock.json",
+  "CHANGELOG.md",
+]);
 const PLUGIN = ".claude-plugin/plugin.json";
 const MARKETPLACE = ".claude-plugin/marketplace.json";
+// The plugin directory refuses a plugin that runs `npx -y <package>` unless that
+// exact version is in package.json and package-lock.json at the plugin root.
+const PACKAGE = "package.json";
+const LOCK = "package-lock.json";
+const NPX_PACKAGES = ["axe-mcp-server", "@deque/axe-auth"];
+const PUBLIC_REGISTRY = "https://registry.npmjs.org/";
 
 const args = process.argv.slice(2);
 // The pre-commit hook passes --staged to check what would be committed, which
@@ -126,6 +136,45 @@ function collectPluginVersions() {
   return versions;
 }
 
+function readJson(file) {
+  try {
+    return JSON.parse(read(file));
+  } catch {
+    return {};
+  }
+}
+
+function collectLockedVersions() {
+  const dependencies = readJson(PACKAGE).dependencies ?? {};
+  const packages = readJson(LOCK).packages ?? {};
+  return Object.fromEntries(
+    NPX_PACKAGES.map((name) => [
+      name,
+      [
+        {
+          version: dependencies[name] ?? "(missing)",
+          file: PACKAGE,
+          text: `dependencies.${name}`,
+        },
+        {
+          version: packages[`node_modules/${name}`]?.version ?? "(missing)",
+          file: LOCK,
+          text: `packages["node_modules/${name}"]`,
+        },
+      ],
+    ]),
+  );
+}
+
+// A lockfile written with an internal registry configured would point customers
+// at a host they can't reach.
+function collectForeignRegistries() {
+  return Object.entries(readJson(LOCK).packages ?? {}).filter(
+    ([, entry]) =>
+      entry.resolved && !entry.resolved.startsWith(PUBLIC_REGISTRY),
+  );
+}
+
 function groupByVersion(occurrences) {
   const groups = new Map();
   for (const o of occurrences) {
@@ -151,9 +200,27 @@ if (missing.length > 0) {
   process.exit(1);
 }
 
+const foreign = collectForeignRegistries();
+if (foreign.length > 0) {
+  console.error(
+    `${LOCK} must resolve every package from ${PUBLIC_REGISTRY}. Regenerate it with only the public registry configured:`,
+  );
+  for (const [name, entry] of foreign) {
+    console.error(`  ${name}  ${entry.resolved}`);
+  }
+  process.exit(1);
+}
+
+const locked = collectLockedVersions();
 const conflicts = [];
 for (const [pin, occurrences] of Object.entries({
   ...pins,
+  ...Object.fromEntries(
+    Object.entries(locked).map(([name, found]) => [
+      name,
+      [...pins[name], ...found],
+    ]),
+  ),
   "plugin version": collectPluginVersions(),
 })) {
   const groups = groupByVersion(occurrences);

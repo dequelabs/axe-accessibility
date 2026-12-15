@@ -31,6 +31,37 @@ function manifests(
   };
 }
 
+function lockfiles(
+  server = "1.6.0",
+  auth = server,
+  { lockServer = server, lockAuth = auth, resolved } = {},
+) {
+  const dependencies = {};
+  if (server) dependencies["axe-mcp-server"] = server;
+  if (auth) dependencies["@deque/axe-auth"] = auth;
+  const packages = { "": { dependencies } };
+  const entry = (name, version) => ({
+    version,
+    resolved:
+      resolved ??
+      `https://registry.npmjs.org/${name}/-/${name.split("/").pop()}-${version}.tgz`,
+  });
+  if (lockServer)
+    packages["node_modules/axe-mcp-server"] = entry(
+      "axe-mcp-server",
+      lockServer,
+    );
+  if (lockAuth)
+    packages["node_modules/@deque/axe-auth"] = entry(
+      "@deque/axe-auth",
+      lockAuth,
+    );
+  return {
+    "package.json": JSON.stringify({ private: true, dependencies }),
+    "package-lock.json": JSON.stringify({ lockfileVersion: 3, packages }),
+  };
+}
+
 function write(dir, files) {
   for (const [name, content] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, name)), { recursive: true });
@@ -44,7 +75,7 @@ function check(files, { untracked = {}, deleted = [], staged = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "versions-"));
   try {
     spawnSync("git", ["init", "-q", dir]);
-    write(dir, { ...manifests("0.3.2"), ...files });
+    write(dir, { ...manifests("0.3.2"), ...lockfiles(), ...files });
     spawnSync("git", ["-C", dir, "add", "-A"]);
     write(dir, untracked);
     for (const name of deleted) rmSync(join(dir, name));
@@ -189,6 +220,7 @@ test("leaves sentence punctuation out of a prerelease version", () => {
   const result = check({
     "README.md": readme.replaceAll("1.6.0", "1.7.0-rc.1"),
     "skills/setup/SKILL.md": skill.replaceAll("1.6.0", "1.7.0-rc.1"),
+    ...lockfiles("1.7.0-rc.1"),
   });
   assert.equal(result.status, 0, result.stderr);
 });
@@ -401,4 +433,61 @@ test("fails when the marketplace entry is not pinned to a ref", () => {
   });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /source\.ref/);
+});
+
+test("fails when package.json pins a different server than the docs", () => {
+  const result = check({
+    "README.md": readme,
+    ...lockfiles("1.7.0", "1.6.0", { lockServer: "1.6.0" }),
+  });
+  assert.equal(result.status, 1);
+  assert.match(
+    result.stderr,
+    /1\.7\.0\s+package\.json\s+dependencies\.axe-mcp-server/,
+  );
+});
+
+test("fails when package-lock.json locks a different @deque/axe-auth", () => {
+  const result = check({
+    "README.md": readme,
+    ...lockfiles("1.6.0", "1.6.0", { lockAuth: "1.6.1" }),
+  });
+  assert.equal(result.status, 1);
+  assert.match(
+    result.stderr,
+    /1\.6\.1\s+package-lock\.json\s+packages\["node_modules\/@deque\/axe-auth"\]/,
+  );
+});
+
+test("fails when package.json does not depend on a package npx runs", () => {
+  const result = check({
+    "README.md": readme,
+    ...lockfiles(null, "1.6.0", { lockServer: "1.6.0" }),
+  });
+  assert.equal(result.status, 1);
+  assert.match(
+    result.stderr,
+    /\(missing\)\s+package\.json\s+dependencies\.axe-mcp-server/,
+  );
+});
+
+test("fails when package-lock.json has no entry for a package npx runs", () => {
+  const result = check({
+    "README.md": readme,
+    ...lockfiles("1.6.0", "1.6.0", { lockAuth: null }),
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /\(missing\)\s+package-lock\.json/);
+});
+
+test("fails when package-lock.json resolves a package outside the public npm registry", () => {
+  const result = check({
+    "README.md": readme,
+    ...lockfiles("1.6.0", "1.6.0", {
+      resolved: "https://registry.example.test/x.tgz",
+    }),
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /registry\.example\.test/);
+  assert.match(result.stderr, /registry\.npmjs\.org/);
 });

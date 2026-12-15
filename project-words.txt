@@ -13,6 +13,7 @@ frontmatter
 Hotfixes
 infocus
 linkinator
+lockfiles
 ludeeus
 nvmrc
 pkce
@@ -24,6 +25,7 @@ shellcheck
 unanalyzed
 unentitled
 unsets
+USERCONFIG
 versionrc
 vnode
 wcag
