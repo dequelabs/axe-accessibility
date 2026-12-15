@@ -147,6 +147,7 @@ function readJson(file) {
 function collectLockedVersions() {
   const dependencies = readJson(PACKAGE).dependencies ?? {};
   const packages = readJson(LOCK).packages ?? {};
+  const lockedRoot = packages[""]?.dependencies ?? {};
   return Object.fromEntries(
     NPX_PACKAGES.map((name) => [
       name,
@@ -155,6 +156,11 @@ function collectLockedVersions() {
           version: dependencies[name] ?? "(missing)",
           file: PACKAGE,
           text: `dependencies.${name}`,
+        },
+        {
+          version: lockedRoot[name] ?? "(missing)",
+          file: LOCK,
+          text: `packages[""].dependencies.${name}`,
         },
         {
           version: packages[`node_modules/${name}`]?.version ?? "(missing)",

@@ -34,12 +34,12 @@ function manifests(
 function lockfiles(
   server = "1.6.0",
   auth = server,
-  { lockServer = server, lockAuth = auth, resolved } = {},
+  { lockServer = server, lockAuth = auth, lockRoot, resolved } = {},
 ) {
   const dependencies = {};
   if (server) dependencies["axe-mcp-server"] = server;
   if (auth) dependencies["@deque/axe-auth"] = auth;
-  const packages = { "": { dependencies } };
+  const packages = { "": { dependencies: lockRoot ?? dependencies } };
   const entry = (name, version) => ({
     version,
     resolved:
@@ -490,4 +490,32 @@ test("fails when package-lock.json resolves a package outside the public npm reg
   assert.equal(result.status, 1);
   assert.match(result.stderr, /registry\.example\.test/);
   assert.match(result.stderr, /registry\.npmjs\.org/);
+});
+
+test("fails when package-lock.json's root dependencies disagree with package.json", () => {
+  const result = check({
+    "README.md": readme,
+    ...lockfiles("1.6.0", "1.6.0", {
+      lockRoot: { "axe-mcp-server": "1.9.0", "@deque/axe-auth": "1.6.0" },
+    }),
+  });
+  assert.equal(result.status, 1);
+  assert.match(
+    result.stderr,
+    /1\.9\.0\s+package-lock\.json\s+packages\[""\]\.dependencies\.axe-mcp-server/,
+  );
+});
+
+test("fails when package-lock.json's root dependencies omit a package npx runs", () => {
+  const result = check({
+    "README.md": readme,
+    ...lockfiles("1.6.0", "1.6.0", {
+      lockRoot: { "axe-mcp-server": "1.6.0" },
+    }),
+  });
+  assert.equal(result.status, 1);
+  assert.match(
+    result.stderr,
+    /\(missing\)\s+package-lock\.json\s+packages\[""\]\.dependencies\.@deque\/axe-auth/,
+  );
 });
