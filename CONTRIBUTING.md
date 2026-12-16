@@ -5,7 +5,7 @@ This repo is owned by Deque's MCP team. Before changing anything, read [AGENTS.m
 ## Setup
 
 1. Install the Node version in [`.nvmrc`](.nvmrc) (for example `nvm install`), and use it in every new shell (for example `nvm use`).
-2. Use the npm that comes with that Node. `devEngines` in [`package.json`](package.json) sets the minimum version. The repo uses npm, not pnpm, because the Claude plugin directory accepts only `package-lock.json` (see [#70](https://github.com/dequelabs/axe-accessibility/issues/70)).
+2. Use the npm that comes with that Node. `devEngines` in [`package.json`](package.json) sets the minimum version. The repo uses npm, not pnpm, because the Claude plugin directory refused the same packages locked in `pnpm-lock.yaml` (see [#70](https://github.com/dequelabs/axe-accessibility/issues/70)).
 3. Install [ShellCheck](https://github.com/koalaman/shellcheck#installing) (for example `brew install shellcheck`). `npm run check:shell` uses it; CI runs it through a pinned GitHub Action.
 4. Run `npm install`. It also installs the pre-commit hook.
 

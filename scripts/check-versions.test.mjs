@@ -510,6 +510,35 @@ test("fails when package-lock.json nests a different copy of a package npx runs"
   );
 });
 
+test("passes when package-lock.json nests a copy at the pinned version", () => {
+  const result = check({
+    "README.md": readme,
+    ...lockfiles("1.6.0", "1.6.0", {
+      nested: {
+        "node_modules/axe-mcp-server/node_modules/@deque/axe-auth": "1.6.0",
+      },
+    }),
+  });
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test("fails when package-lock.json has only a nested copy of a package npx runs", () => {
+  const result = check({
+    "README.md": readme,
+    ...lockfiles("1.6.0", "1.6.0", {
+      lockPackages: { server: "1.6.0", auth: null },
+      nested: {
+        "node_modules/axe-mcp-server/node_modules/@deque/axe-auth": "1.6.0",
+      },
+    }),
+  });
+  assert.equal(result.status, 1);
+  assert.match(
+    result.stderr,
+    /\(missing\)\s+package-lock\.json\s+packages\["node_modules\/@deque\/axe-auth"\]\.version/,
+  );
+});
+
 test("fails when package.json does not depend on a package npx runs", () => {
   const result = check({
     "README.md": readme,
