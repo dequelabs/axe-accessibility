@@ -26,7 +26,7 @@
   "devDependencies": {
     "@anthropic-ai/claude-code": "2.1.339",
     "@eslint/js": "^10.0.1",
-    "@eslint/json": "^2.1.1",
+    "@eslint/json": "^2.1.2",
     "@eslint/markdown": "^9.0.0",
     "commit-and-tag-version": "^13.6.0",
     "cspell": "^10.7.0",
