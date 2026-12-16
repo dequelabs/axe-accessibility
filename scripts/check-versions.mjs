@@ -1,7 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, extname, join } from "node:path";
-import { parse } from "yaml";
 
 // Only phrasings that state the *current* pin are listed, so prose about past
 // releases ("needs 1.5.0+", "since server 1.4.0") is ignored by default. A new
@@ -31,14 +30,14 @@ const PINS = {
 };
 const SCANNED = new Set([".md", ".json", ".sh", ".yml", ".yaml"]);
 // CHANGELOG.md records past releases, so the pins it mentions are history.
-const SKIPPED = new Set(["pnpm-lock.yaml", "CHANGELOG.md"]);
+const SKIPPED = new Set(["package-lock.json", "CHANGELOG.md"]);
 const PLUGIN = ".claude-plugin/plugin.json";
 const MARKETPLACE = ".claude-plugin/marketplace.json";
 // The plugin directory refuses a plugin that runs `npx -y <package>` unless that
-// exact version is in package.json and a lockfile at the plugin root. Deque
-// standards require pnpm, so the lockfile is pnpm-lock.yaml.
+// exact version is in package.json and package-lock.json at the plugin root. It
+// refused pnpm-lock.yaml (see #70).
 const PACKAGE = "package.json";
-const LOCK = "pnpm-lock.yaml";
+const LOCK = "package-lock.json";
 const NPX_PACKAGES = ["axe-mcp-server", "@deque/axe-auth"];
 const PUBLIC_REGISTRY = "https://registry.npmjs.org/";
 
@@ -144,16 +143,15 @@ function readParsed(file, parser) {
 
 function collectLockedVersions() {
   const dependencies = readParsed(PACKAGE, JSON.parse).dependencies ?? {};
-  const lock = readParsed(LOCK, parse);
-  const locked = lock.importers?.["."]?.dependencies ?? {};
-  const packages = Object.keys(lock.packages ?? {});
+  const packages = readParsed(LOCK, JSON.parse).packages ?? {};
+  const specifiers = packages[""]?.dependencies ?? {};
   return Object.fromEntries(
     NPX_PACKAGES.map((name) => {
-      // A resolved version carries peer dependencies in parentheses.
-      const resolved = locked[name]?.version?.replace(/\(.*$/, "");
-      const entries = packages
-        .filter((key) => key.startsWith(`${name}@`))
-        .map((key) => key.slice(name.length + 1));
+      const top = `node_modules/${name}`;
+      // npm nests a second copy under a dependent that needs another version.
+      const copies = Object.keys(packages).filter(
+        (key) => key === top || key.endsWith(`/${top}`),
+      );
       return [
         name,
         [
@@ -163,19 +161,14 @@ function collectLockedVersions() {
             text: `dependencies.${name}`,
           },
           {
-            version: locked[name]?.specifier ?? "(missing)",
+            version: specifiers[name] ?? "(missing)",
             file: LOCK,
-            text: `importers["."].dependencies.${name}.specifier`,
+            text: `packages[""].dependencies.${name}`,
           },
-          {
-            version: resolved ?? "(missing)",
+          ...(copies.includes(top) ? copies : [top, ...copies]).map((key) => ({
+            version: packages[key]?.version ?? "(missing)",
             file: LOCK,
-            text: `importers["."].dependencies.${name}.version`,
-          },
-          ...(entries.length > 0 ? entries : ["(missing)"]).map((version) => ({
-            version,
-            file: LOCK,
-            text: `packages["${name}@..."]`,
+            text: `packages["${key}"].version`,
           })),
         ],
       ];
@@ -183,13 +176,15 @@ function collectLockedVersions() {
   );
 }
 
-// pnpm records a tarball URL only for a package from a non-default registry. A
-// lockfile written with an internal registry configured would point customers
+// A lockfile written with an internal registry configured would point customers
 // at a host they can't reach.
 function collectForeignRegistries() {
-  return Object.entries(readParsed(LOCK, parse).packages ?? {})
-    .map(([name, entry]) => [name, entry?.resolution?.tarball])
-    .filter(([, tarball]) => tarball && !tarball.startsWith(PUBLIC_REGISTRY));
+  return Object.entries(readParsed(LOCK, JSON.parse).packages ?? {})
+    .map(([key, entry]) => [key, entry?.resolved])
+    .filter(
+      ([, resolved]) =>
+        typeof resolved === "string" && !resolved.startsWith(PUBLIC_REGISTRY),
+    );
 }
 
 function groupByVersion(occurrences) {

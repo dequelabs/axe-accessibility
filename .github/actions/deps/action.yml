@@ -1,14 +1,13 @@
 name: Install dependencies
-description: Sets up pnpm and Node from the repo's pins and installs dependencies
+description: Sets up Node from the repo's pin and installs dependencies
 runs:
   using: composite
   steps:
-    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
     - uses: actions/setup-node@v7
       with:
         node-version-file: .nvmrc
         check-latest: true
-        cache: pnpm
+        cache: npm
     - name: Install dependencies
-      run: pnpm install --frozen-lockfile
+      run: npm ci
       shell: bash

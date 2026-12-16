@@ -25,6 +25,7 @@ shellcheck
 unanalyzed
 unentitled
 unsets
+userconfig
 versionrc
 vnode
 wcag
