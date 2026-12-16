@@ -13,6 +13,7 @@ frontmatter
 Hotfixes
 infocus
 linkinator
+lockfiles
 ludeeus
 nvmrc
 pkce

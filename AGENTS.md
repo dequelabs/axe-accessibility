@@ -42,6 +42,9 @@ The plugin pins exact versions of `axe-mcp-server` (the npm package, and the Doc
 When the `axe-mcp-server` pin changes:
 
 1. Update every current pin together, including Playwright (`npm view axe-mcp-server@<version> dependencies.playwright`) and `@deque/axe-auth`. `pnpm run check:versions` lists any that disagree, but it can't see a current pin written in a phrasing it doesn't recognize, so also run `git grep -nF '<old version>' -- ':!CHANGELOG.md'` for each old version (server, `@deque/axe-auth`, and Playwright) and update every current pin it finds. `CHANGELOG.md` records past releases; never edit its entries.
+
+   The server and `@deque/axe-auth` are also pinned in `package.json` `dependencies` and `pnpm-lock.yaml`, because the plugin directory refuses a plugin that runs `npx -y <package>` unless that exact version is in a lockfile at the plugin root. Update both with `pnpm add --save-exact axe-mcp-server@<version> @deque/axe-auth@<version>`, with only the public npm registry configured, since a user npm config pointing at an internal registry would leak into the lockfile. `pnpm run check:versions` fails if either file disagrees with the other pins or the lockfile resolves anything outside public npm. Dependabot skips these two packages so they move only with the docs.
+
 2. Re-check every doc that claims to match a specific server release against the new release's actual tool descriptions and responses, and fix the guidance, not just the number. Today those are:
    - `README.md`: "documented against" and the "Why the server is pinned" section
    - `skills/mcp-usage/SKILL.md`: "those of server X"

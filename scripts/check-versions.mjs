@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, extname, join } from "node:path";
+import { parse } from "yaml";
 
 // Only phrasings that state the *current* pin are listed, so prose about past
 // releases ("needs 1.5.0+", "since server 1.4.0") is ignored by default. A new
@@ -33,6 +34,13 @@ const SCANNED = new Set([".md", ".json", ".sh", ".yml", ".yaml"]);
 const SKIPPED = new Set(["pnpm-lock.yaml", "CHANGELOG.md"]);
 const PLUGIN = ".claude-plugin/plugin.json";
 const MARKETPLACE = ".claude-plugin/marketplace.json";
+// The plugin directory refuses a plugin that runs `npx -y <package>` unless that
+// exact version is in package.json and a lockfile at the plugin root. Deque
+// standards require pnpm, so the lockfile is pnpm-lock.yaml.
+const PACKAGE = "package.json";
+const LOCK = "pnpm-lock.yaml";
+const NPX_PACKAGES = ["axe-mcp-server", "@deque/axe-auth"];
+const PUBLIC_REGISTRY = "https://registry.npmjs.org/";
 
 const args = process.argv.slice(2);
 // The pre-commit hook passes --staged to check what would be committed, which
@@ -126,6 +134,64 @@ function collectPluginVersions() {
   return versions;
 }
 
+function readParsed(file, parser) {
+  try {
+    return parser(read(file)) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+function collectLockedVersions() {
+  const dependencies = readParsed(PACKAGE, JSON.parse).dependencies ?? {};
+  const lock = readParsed(LOCK, parse);
+  const locked = lock.importers?.["."]?.dependencies ?? {};
+  const packages = Object.keys(lock.packages ?? {});
+  return Object.fromEntries(
+    NPX_PACKAGES.map((name) => {
+      // A resolved version carries peer dependencies in parentheses.
+      const resolved = locked[name]?.version?.replace(/\(.*$/, "");
+      const entries = packages
+        .filter((key) => key.startsWith(`${name}@`))
+        .map((key) => key.slice(name.length + 1));
+      return [
+        name,
+        [
+          {
+            version: dependencies[name] ?? "(missing)",
+            file: PACKAGE,
+            text: `dependencies.${name}`,
+          },
+          {
+            version: locked[name]?.specifier ?? "(missing)",
+            file: LOCK,
+            text: `importers["."].dependencies.${name}.specifier`,
+          },
+          {
+            version: resolved ?? "(missing)",
+            file: LOCK,
+            text: `importers["."].dependencies.${name}.version`,
+          },
+          ...(entries.length > 0 ? entries : ["(missing)"]).map((version) => ({
+            version,
+            file: LOCK,
+            text: `packages["${name}@..."]`,
+          })),
+        ],
+      ];
+    }),
+  );
+}
+
+// pnpm records a tarball URL only for a package from a non-default registry. A
+// lockfile written with an internal registry configured would point customers
+// at a host they can't reach.
+function collectForeignRegistries() {
+  return Object.entries(readParsed(LOCK, parse).packages ?? {})
+    .map(([name, entry]) => [name, entry?.resolution?.tarball])
+    .filter(([, tarball]) => tarball && !tarball.startsWith(PUBLIC_REGISTRY));
+}
+
 function groupByVersion(occurrences) {
   const groups = new Map();
   for (const o of occurrences) {
@@ -151,9 +217,27 @@ if (missing.length > 0) {
   process.exit(1);
 }
 
+const foreign = collectForeignRegistries();
+if (foreign.length > 0) {
+  console.error(
+    `${LOCK} must resolve every package from ${PUBLIC_REGISTRY}. Regenerate it with only the public registry configured:`,
+  );
+  for (const [name, tarball] of foreign) {
+    console.error(`  ${name}  ${tarball}`);
+  }
+  process.exit(1);
+}
+
+const locked = collectLockedVersions();
 const conflicts = [];
 for (const [pin, occurrences] of Object.entries({
   ...pins,
+  ...Object.fromEntries(
+    Object.entries(locked).map(([name, found]) => [
+      name,
+      [...pins[name], ...found],
+    ]),
+  ),
   "plugin version": collectPluginVersions(),
 })) {
   const groups = groupByVersion(occurrences);
