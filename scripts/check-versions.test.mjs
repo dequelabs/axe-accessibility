@@ -31,34 +31,45 @@ function manifests(
   };
 }
 
+// YAML is a superset of JSON, so the fixture lockfile is written as JSON.
 function lockfiles(
   server = "1.6.0",
   auth = server,
-  { lockServer = server, lockAuth = auth, lockRoot, resolved } = {},
+  {
+    specifiers = {},
+    resolved = {},
+    lockPackages = { server, auth },
+    tarball,
+  } = {},
 ) {
+  const pins = { "axe-mcp-server": server, "@deque/axe-auth": auth };
   const dependencies = {};
-  if (server) dependencies["axe-mcp-server"] = server;
-  if (auth) dependencies["@deque/axe-auth"] = auth;
-  const packages = { "": { dependencies: lockRoot ?? dependencies } };
-  const entry = (name, version) => ({
-    version,
-    resolved:
-      resolved ??
-      `https://registry.npmjs.org/${name}/-/${name.split("/").pop()}-${version}.tgz`,
-  });
-  if (lockServer)
-    packages["node_modules/axe-mcp-server"] = entry(
-      "axe-mcp-server",
-      lockServer,
-    );
-  if (lockAuth)
-    packages["node_modules/@deque/axe-auth"] = entry(
-      "@deque/axe-auth",
-      lockAuth,
-    );
+  const importer = {};
+  for (const [name, version] of Object.entries(pins)) {
+    if (!version) continue;
+    dependencies[name] = version;
+    importer[name] = {
+      specifier: specifiers[name] ?? version,
+      version: resolved[name] ?? version,
+    };
+  }
+  const packages = {};
+  for (const [name, version] of [
+    ["axe-mcp-server", lockPackages.server],
+    ["@deque/axe-auth", lockPackages.auth],
+  ]) {
+    if (!version) continue;
+    packages[`${name}@${version}`] = {
+      resolution: { integrity: "sha512-x", ...(tarball && { tarball }) },
+    };
+  }
   return {
     "package.json": JSON.stringify({ private: true, dependencies }),
-    "package-lock.json": JSON.stringify({ lockfileVersion: 3, packages }),
+    "pnpm-lock.yaml": JSON.stringify({
+      lockfileVersion: "9.0",
+      importers: { ".": { dependencies: importer } },
+      packages,
+    }),
   };
 }
 
@@ -435,10 +446,24 @@ test("fails when the marketplace entry is not pinned to a ref", () => {
   assert.match(result.stderr, /source\.ref/);
 });
 
+test("passes when pnpm-lock.yaml resolves a pin with a peer suffix", () => {
+  const result = check({
+    "README.md": readme,
+    ...lockfiles("1.6.0", "1.6.0", {
+      resolved: { "axe-mcp-server": "1.6.0(@deque/axe-auth@1.6.0)" },
+    }),
+  });
+  assert.equal(result.status, 0, result.stderr);
+});
+
 test("fails when package.json pins a different server than the docs", () => {
   const result = check({
     "README.md": readme,
-    ...lockfiles("1.7.0", "1.6.0", { lockServer: "1.6.0" }),
+    ...lockfiles("1.7.0", "1.6.0", {
+      specifiers: { "axe-mcp-server": "1.6.0" },
+      resolved: { "axe-mcp-server": "1.6.0" },
+      lockPackages: { server: "1.6.0", auth: "1.6.0" },
+    }),
   });
   assert.equal(result.status, 1);
   assert.match(
@@ -447,75 +472,72 @@ test("fails when package.json pins a different server than the docs", () => {
   );
 });
 
-test("fails when package-lock.json locks a different @deque/axe-auth", () => {
+test("fails when pnpm-lock.yaml's specifier disagrees with package.json", () => {
   const result = check({
     "README.md": readme,
-    ...lockfiles("1.6.0", "1.6.0", { lockAuth: "1.6.1" }),
+    ...lockfiles("1.6.0", "1.6.0", {
+      specifiers: { "axe-mcp-server": "1.9.0" },
+    }),
   });
   assert.equal(result.status, 1);
   assert.match(
     result.stderr,
-    /1\.6\.1\s+package-lock\.json\s+packages\["node_modules\/@deque\/axe-auth"\]/,
+    /1\.9\.0\s+pnpm-lock\.yaml\s+importers\["\."\]\.dependencies\.axe-mcp-server\.specifier/,
+  );
+});
+
+test("fails when pnpm-lock.yaml resolves a different @deque/axe-auth", () => {
+  const result = check({
+    "README.md": readme,
+    ...lockfiles("1.6.0", "1.6.0", {
+      resolved: { "@deque/axe-auth": "1.6.1" },
+    }),
+  });
+  assert.equal(result.status, 1);
+  assert.match(
+    result.stderr,
+    /1\.6\.1\s+pnpm-lock\.yaml\s+importers\["\."\]\.dependencies\.@deque\/axe-auth\.version/,
   );
 });
 
 test("fails when package.json does not depend on a package npx runs", () => {
   const result = check({
     "README.md": readme,
-    ...lockfiles(null, "1.6.0", { lockServer: "1.6.0" }),
+    ...lockfiles(null, "1.6.0"),
   });
   assert.equal(result.status, 1);
   assert.match(
     result.stderr,
     /\(missing\)\s+package\.json\s+dependencies\.axe-mcp-server/,
   );
+  assert.match(
+    result.stderr,
+    /\(missing\)[\s\S]*pnpm-lock\.yaml\s+importers\["\."\]\.dependencies\.axe-mcp-server\.specifier/,
+  );
 });
 
-test("fails when package-lock.json has no entry for a package npx runs", () => {
-  const result = check({
-    "README.md": readme,
-    ...lockfiles("1.6.0", "1.6.0", { lockAuth: null }),
-  });
-  assert.equal(result.status, 1);
-  assert.match(result.stderr, /\(missing\)\s+package-lock\.json/);
-});
-
-test("fails when package-lock.json resolves a package outside the public npm registry", () => {
+test("fails when pnpm-lock.yaml has no package entry for a package npx runs", () => {
   const result = check({
     "README.md": readme,
     ...lockfiles("1.6.0", "1.6.0", {
-      resolved: "https://registry.example.test/x.tgz",
+      lockPackages: { server: "1.6.0", auth: null },
+    }),
+  });
+  assert.equal(result.status, 1);
+  assert.match(
+    result.stderr,
+    /\(missing\)\s+pnpm-lock\.yaml\s+packages\["@deque\/axe-auth@\.\.\."\]/,
+  );
+});
+
+test("fails when pnpm-lock.yaml resolves a package outside the public npm registry", () => {
+  const result = check({
+    "README.md": readme,
+    ...lockfiles("1.6.0", "1.6.0", {
+      tarball: "https://registry.example.test/x.tgz",
     }),
   });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /registry\.example\.test/);
   assert.match(result.stderr, /registry\.npmjs\.org/);
-});
-
-test("fails when package-lock.json's root dependencies disagree with package.json", () => {
-  const result = check({
-    "README.md": readme,
-    ...lockfiles("1.6.0", "1.6.0", {
-      lockRoot: { "axe-mcp-server": "1.9.0", "@deque/axe-auth": "1.6.0" },
-    }),
-  });
-  assert.equal(result.status, 1);
-  assert.match(
-    result.stderr,
-    /1\.9\.0\s+package-lock\.json\s+packages\[""\]\.dependencies\.axe-mcp-server/,
-  );
-});
-
-test("fails when package-lock.json's root dependencies omit a package npx runs", () => {
-  const result = check({
-    "README.md": readme,
-    ...lockfiles("1.6.0", "1.6.0", {
-      lockRoot: { "axe-mcp-server": "1.6.0" },
-    }),
-  });
-  assert.equal(result.status, 1);
-  assert.match(
-    result.stderr,
-    /\(missing\)\s+package-lock\.json\s+packages\[""\]\.dependencies\.@deque\/axe-auth/,
-  );
 });

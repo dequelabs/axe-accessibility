@@ -5,8 +5,6 @@ const globals = require("globals");
 const { defineConfig } = require("eslint/config");
 
 module.exports = defineConfig([
-  // npm writes its own lockfile, whose root package has an empty key.
-  { ignores: ["package-lock.json"] },
   {
     files: ["**/*.{js,mjs,cjs}"],
     extends: [js.configs.recommended],
