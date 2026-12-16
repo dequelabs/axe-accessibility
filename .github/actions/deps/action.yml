@@ -11,3 +11,6 @@ runs:
     - name: Install dependencies
       run: npm ci
       shell: bash
+      env:
+        # Set here rather than in .npmrc: see #70.
+        NPM_CONFIG_STRICT_ALLOW_SCRIPTS: "true"

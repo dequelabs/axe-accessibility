@@ -4,6 +4,11 @@
   "repository": "github:dequelabs/axe-accessibility",
   "type": "commonjs",
   "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": ">=24",
+      "onFail": "error"
+    },
     "packageManager": {
       "name": "npm",
       "version": ">=11.19.0",
