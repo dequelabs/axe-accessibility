@@ -2,9 +2,10 @@ const js = require("@eslint/js");
 const json = require("@eslint/json").default;
 const markdown = require("@eslint/markdown").default;
 const globals = require("globals");
-const { defineConfig } = require("eslint/config");
+const { defineConfig, globalIgnores } = require("eslint/config");
 
 module.exports = defineConfig([
+  globalIgnores(["package-lock.json"]),
   {
     files: ["**/*.{js,mjs,cjs}"],
     extends: [js.configs.recommended],
