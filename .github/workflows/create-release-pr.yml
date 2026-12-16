@@ -48,12 +48,12 @@ jobs:
           if [ "$RELEASE_TYPE" = automatic ]; then
             RELEASE_TYPE=$(node scripts/release-type.mjs)
           fi
-          npm run release -- --release-as "$RELEASE_TYPE"
-          npm exec -- prettier --write CHANGELOG.md .claude-plugin
-          npm run check:versions
+          pnpm run release --release-as "$RELEASE_TYPE"
+          pnpm exec prettier --write CHANGELOG.md .claude-plugin plugins/axe-accessibility/.claude-plugin
+          pnpm run check:versions
       - name: Commit the release
         run: |
-          VERSION=$(node -p 'require("./.claude-plugin/plugin.json").version')
+          VERSION=$(node -p 'require("./plugins/axe-accessibility/.claude-plugin/plugin.json").version')
           BRANCH="release-${VERSION}"
           TITLE="chore(release): v${VERSION}"
 

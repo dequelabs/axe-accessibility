@@ -16,10 +16,6 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
-    # Pinned with the docs and launch script; see "Pinned versions" in AGENTS.md.
-    ignore:
-      - dependency-name: "axe-mcp-server"
-      - dependency-name: "@deque/axe-auth"
     cooldown:
       default-days: 7
     commit-message:

@@ -5,13 +5,13 @@
   },
   "packageFiles": [
     {
-      "filename": ".claude-plugin/plugin.json",
+      "filename": "plugins/axe-accessibility/.claude-plugin/plugin.json",
       "type": "json"
     }
   ],
   "bumpFiles": [
     {
-      "filename": ".claude-plugin/plugin.json",
+      "filename": "plugins/axe-accessibility/.claude-plugin/plugin.json",
       "type": "json"
     },
     {

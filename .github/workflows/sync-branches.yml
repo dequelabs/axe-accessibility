@@ -29,7 +29,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          VERSION=$(gh api "repos/${GITHUB_REPOSITORY}/contents/.claude-plugin/plugin.json?ref=main" --jq .content | base64 -d | jq -r .version)
+          VERSION=$(gh api "repos/${GITHUB_REPOSITORY}/contents/plugins/axe-accessibility/.claude-plugin/plugin.json?ref=main" --jq .content | base64 -d | jq -r .version)
           if ! gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/v${VERSION}" --silent 2>/dev/null; then
             echo "::error::v${VERSION} isn't tagged yet. Re-run the Release workflow for main first; it opens the sync PR when it succeeds."
             exit 1

@@ -2,7 +2,11 @@
   "$schema": "https://raw.githubusercontent.com/streetsidesoftware/cspell/main/cspell.schema.json",
   "version": "0.2",
   "language": "en",
-  "ignorePaths": [".git", "package-lock.json"],
+  "ignorePaths": [
+    ".git",
+    "pnpm-lock.yaml",
+    "plugins/axe-accessibility/package-lock.json"
+  ],
   "dictionaryDefinitions": [
     {
       "name": "project-words",

@@ -1,38 +1,36 @@
 import { readFileSync } from "node:fs";
+import { PLUGIN, PLUGIN_DIR } from "./plugin-paths.mjs";
 
 // commit-and-tag-version updater for .claude-plugin/marketplace.json. The
-// plugin's entry pins its source to the release tag, so a version bump moves
-// that ref. Only the ref string is replaced so the file's formatting survives.
+// plugin's entry installs the plugin directory from the release tag, so a
+// version bump moves that ref. The release workflow runs Prettier afterwards.
 const { name } = JSON.parse(
-  readFileSync(
-    new URL("../.claude-plugin/plugin.json", import.meta.url),
-    "utf8",
-  ),
+  readFileSync(new URL(`../${PLUGIN}`, import.meta.url), "utf8"),
 );
 
-function currentRef(contents) {
-  const entry = JSON.parse(contents).plugins?.find((p) => p.name === name);
+function entryOf(marketplace) {
+  const entry = marketplace.plugins?.find((p) => p.name === name);
   const ref = entry?.source?.ref;
   if (!/^v\d/.test(ref ?? "")) {
     throw new Error(
       `marketplace.json: plugins[name=${name}].source.ref must be a v<version> tag, got ${JSON.stringify(ref ?? null)}`,
     );
   }
-  return ref;
+  return entry;
 }
 
 export function readVersion(contents) {
-  return currentRef(contents).slice(1);
+  return entryOf(JSON.parse(contents)).source.ref.slice(1);
 }
 
 export function writeVersion(contents, version) {
-  const ref = currentRef(contents);
-  const start = contents.indexOf(`"name": ${JSON.stringify(name)}`);
-  const pattern = /"ref"\s*:\s*"([^"]*)"/g;
-  for (const match of contents.matchAll(pattern)) {
-    if (match.index < start || match[1] !== ref) continue;
-    const at = match.index + match[0].lastIndexOf(`"${ref}"`);
-    return `${contents.slice(0, at)}"v${version}"${contents.slice(at + ref.length + 2)}`;
-  }
-  throw new Error(`marketplace.json: could not locate source.ref ${ref}`);
+  const marketplace = JSON.parse(contents);
+  const entry = entryOf(marketplace);
+  entry.source = {
+    source: "git-subdir",
+    url: entry.source.url,
+    path: PLUGIN_DIR,
+    ref: `v${version}`,
+  };
+  return `${JSON.stringify(marketplace, null, 2)}\n`;
 }

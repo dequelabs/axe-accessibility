@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
+import { MARKETPLACE, PLUGIN, PLUGIN_DIR } from "../scripts/plugin-paths.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
@@ -13,9 +14,9 @@ function readJson(path) {
   return JSON.parse(readFileSync(join(root, path), "utf8"));
 }
 
-const plugin = readJson(".claude-plugin/plugin.json");
-const marketplace = readJson(".claude-plugin/marketplace.json");
-const mcpConfig = readJson(".mcp.json");
+const plugin = readJson(PLUGIN);
+const marketplace = readJson(MARKETPLACE);
+const mcpConfig = readJson(`${PLUGIN_DIR}/.mcp.json`);
 
 test("plugin is named axe-accessibility", () => {
   assert.equal(plugin.name, "axe-accessibility");
@@ -44,7 +45,7 @@ for (const skill of [
   "mcp-usage",
 ]) {
   test(`skill ${skill} keeps its invocation name`, () => {
-    const path = join(root, "skills", skill, "SKILL.md");
+    const path = join(root, PLUGIN_DIR, "skills", skill, "SKILL.md");
     assert.ok(existsSync(path), `skills/${skill}/SKILL.md is missing`);
     const [, frontmatter] = readFileSync(path, "utf8").split(/^---$/m);
     assert.equal(parse(frontmatter)?.name, skill);

@@ -1,1 +1,2 @@
-package-lock.json
+pnpm-lock.yaml
+plugins/axe-accessibility/package-lock.json

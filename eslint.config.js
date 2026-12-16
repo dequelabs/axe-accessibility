@@ -5,7 +5,7 @@ const globals = require("globals");
 const { defineConfig, globalIgnores } = require("eslint/config");
 
 module.exports = defineConfig([
-  globalIgnores(["package-lock.json"]),
+  globalIgnores(["plugins/*/package-lock.json"]),
   {
     files: ["**/*.{js,mjs,cjs}"],
     extends: [js.configs.recommended],

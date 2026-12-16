@@ -28,23 +28,25 @@ test("reads the version from the plugin entry's source ref", () => {
   assert.equal(readVersion(marketplace), "0.3.2");
 });
 
-test("writes the new version as the entry's v-prefixed ref", () => {
-  const updated = writeVersion(marketplace, "0.4.0");
-  const entry = JSON.parse(updated).plugins[1];
-  assert.equal(entry.source.ref, "v0.4.0");
-  assert.equal(readVersion(updated), "0.4.0");
+test("points the entry at the plugin directory in the new version's tag", () => {
+  const entry = JSON.parse(writeVersion(marketplace, "0.4.0")).plugins[1];
+  assert.deepEqual(entry.source, {
+    source: "git-subdir",
+    url: "https://github.com/dequelabs/axe-accessibility.git",
+    path: "plugins/axe-accessibility",
+    ref: "v0.4.0",
+  });
+  assert.deepEqual(entry.keywords, ["accessibility", "a11y"]);
 });
 
-test("changes nothing but the ref, so formatting survives", () => {
-  assert.equal(
-    writeVersion(marketplace, "0.4.0"),
-    marketplace.replace('"ref": "v0.3.2"', '"ref": "v0.4.0"'),
-  );
+test("reads back the version it wrote", () => {
+  assert.equal(readVersion(writeVersion(marketplace, "0.4.0")), "0.4.0");
 });
 
-test("leaves other plugins' refs alone", () => {
-  const entry = JSON.parse(writeVersion(marketplace, "0.4.0")).plugins[0];
-  assert.equal(entry.source.ref, "v9.9.9");
+test("leaves other plugins alone", () => {
+  const before = JSON.parse(marketplace).plugins[0];
+  const after = JSON.parse(writeVersion(marketplace, "0.4.0")).plugins[0];
+  assert.deepEqual(after, before);
 });
 
 test("throws when the plugin entry has no ref", () => {

@@ -3,23 +3,17 @@
   "private": true,
   "repository": "github:dequelabs/axe-accessibility",
   "type": "commonjs",
-  "devEngines": {
-    "packageManager": {
-      "name": "npm",
-      "version": ">=11.19.0",
-      "onFail": "error"
-    }
-  },
+  "packageManager": "pnpm@10.33.0",
   "engines": {
     "node": ">=24"
   },
   "scripts": {
-    "check": "npm run check:format && npm run check:lint && npm run check:spelling && npm run check:shell && npm run check:manifests && npm run check:links && npm run check:workflow-timeouts && npm run check:versions && npm test",
+    "check": "pnpm run --sequential \"/^(check:.+|test)$/\"",
     "check:format": "prettier --check .",
     "check:lint": "eslint .",
     "check:spelling": "cspell --no-progress --gitignore --dot .",
-    "check:shell": "shellcheck scripts/*.sh",
-    "check:manifests": "claude plugin validate --strict .claude-plugin/plugin.json && claude plugin validate --strict .claude-plugin/marketplace.json",
+    "check:shell": "shellcheck plugins/*/scripts/*.sh",
+    "check:manifests": "claude plugin validate --strict plugins/axe-accessibility/.claude-plugin/plugin.json && claude plugin validate --strict .claude-plugin/marketplace.json",
     "check:links": "linkinator \"**/*.md\"",
     "check:workflow-timeouts": "node scripts/check-workflow-timeouts.mjs",
     "check:versions": "node scripts/check-versions.mjs",
@@ -27,7 +21,7 @@
     "release": "commit-and-tag-version",
     "fmt": "prettier --write .",
     "prepare": "husky",
-    "pre-commit": "lint-staged && npm run check:versions -- --staged"
+    "pre-commit": "lint-staged && pnpm run check:versions --staged"
   },
   "devDependencies": {
     "@anthropic-ai/claude-code": "2.1.339",
@@ -43,12 +37,5 @@
     "lint-staged": "^17.7.0",
     "prettier": "^3.10.2",
     "yaml": "^2.9.1"
-  },
-  "dependencies": {
-    "@deque/axe-auth": "1.10.0",
-    "axe-mcp-server": "1.10.0"
-  },
-  "allowScripts": {
-    "@anthropic-ai/claude-code": true
   }
 }

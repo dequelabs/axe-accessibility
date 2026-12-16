@@ -46,7 +46,7 @@ jobs:
           check-latest: true
       - name: Install the Chromium the pinned server supports
         run: |
-          server=$(sed -n 's/.*axe-mcp-server@\([0-9.]*\).*/\1/p' scripts/start-axe-mcp-server.sh)
+          server=$(sed -n 's/.*axe-mcp-server@\([0-9.]*\).*/\1/p' plugins/axe-accessibility/scripts/start-axe-mcp-server.sh)
           playwright=$(npm view "axe-mcp-server@$server" dependencies.playwright)
           if [ -z "$server" ] || [ -z "$playwright" ]; then
             echo "::error::Could not read the pinned axe-mcp-server version or its Playwright dependency."

@@ -32,7 +32,7 @@ function git(dir, ...args) {
 
 function setVersion(dir, version, notes) {
   writeFileSync(
-    join(dir, ".claude-plugin/plugin.json"),
+    join(dir, "plugins/axe-accessibility/.claude-plugin/plugin.json"),
     JSON.stringify({ name: "axe-accessibility", version }),
   );
   const changelog = join(dir, "CHANGELOG.md");
@@ -57,7 +57,9 @@ function setup() {
   git(base, "clone", "-q", origin, dir);
   git(dir, "config", "user.email", "test@example.test");
   git(dir, "config", "user.name", "test");
-  mkdirSync(join(dir, ".claude-plugin"));
+  mkdirSync(join(dir, "plugins/axe-accessibility/.claude-plugin"), {
+    recursive: true,
+  });
   setVersion(dir, "0.3.2", "Baseline release.\n");
   git(dir, "add", "-A");
   git(dir, "commit", "-qm", "baseline");
@@ -255,7 +257,7 @@ test("fails before tagging when CHANGELOG.md has no entry", () => {
   const repo = setup();
   commit(repo.dir, "chore(release): v0.4.0 (#31)", () =>
     writeFileSync(
-      join(repo.dir, ".claude-plugin/plugin.json"),
+      join(repo.dir, "plugins/axe-accessibility/.claude-plugin/plugin.json"),
       JSON.stringify({ name: "axe-accessibility", version: "0.4.0" }),
     ),
   );

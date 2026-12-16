@@ -14,7 +14,7 @@ function manifests(
   ref = `v${pluginVersion}`,
 ) {
   return {
-    ".claude-plugin/plugin.json": JSON.stringify({
+    "plugins/axe-accessibility/.claude-plugin/plugin.json": JSON.stringify({
       name: "axe-accessibility",
       version: pluginVersion,
     }),
@@ -73,8 +73,14 @@ function lockfiles(
     packages[path] = entry(path.split("node_modules/").pop(), version);
   }
   return {
-    "package.json": JSON.stringify({ private: true, dependencies }),
-    "package-lock.json": JSON.stringify({ lockfileVersion: 3, packages }),
+    "plugins/axe-accessibility/package.json": JSON.stringify({
+      private: true,
+      dependencies,
+    }),
+    "plugins/axe-accessibility/package-lock.json": JSON.stringify({
+      lockfileVersion: 3,
+      packages,
+    }),
   };
 }
 
@@ -386,7 +392,10 @@ test("fails when plugin.json and marketplace.json versions differ", () => {
     ...manifests("0.3.3", "0.3.2"),
   });
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /0\.3\.3\s+\.claude-plugin\/plugin\.json/);
+  assert.match(
+    result.stderr,
+    /0\.3\.3\s+plugins\/axe-accessibility\/\.claude-plugin\/plugin\.json/,
+  );
   assert.match(result.stderr, /0\.3\.2\s+\.claude-plugin\/marketplace\.json/);
 });
 
@@ -424,7 +433,10 @@ test("fails when the marketplace source ref is not the plugin.json version's tag
     ...manifests("0.4.0", "0.4.0", "v0.3.2"),
   });
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /0\.4\.0\s+\.claude-plugin\/plugin\.json/);
+  assert.match(
+    result.stderr,
+    /0\.4\.0\s+plugins\/axe-accessibility\/\.claude-plugin\/plugin\.json/,
+  );
   assert.match(
     result.stderr,
     /0\.3\.2\s+\.claude-plugin\/marketplace\.json\s+plugins\[name=axe-accessibility\]\.source\.ref/,
@@ -462,7 +474,7 @@ test("fails when package.json pins a different server than the docs", () => {
   assert.equal(result.status, 1);
   assert.match(
     result.stderr,
-    /1\.7\.0\s+package\.json\s+dependencies\.axe-mcp-server/,
+    /1\.7\.0\s+plugins\/axe-accessibility\/package\.json\s+dependencies\.axe-mcp-server/,
   );
 });
 
@@ -476,7 +488,7 @@ test("fails when package-lock.json's specifier disagrees with package.json", () 
   assert.equal(result.status, 1);
   assert.match(
     result.stderr,
-    /1\.9\.0\s+package-lock\.json\s+packages\[""\]\.dependencies\.axe-mcp-server/,
+    /1\.9\.0\s+plugins\/axe-accessibility\/package-lock\.json\s+packages\[""\]\.dependencies\.axe-mcp-server/,
   );
 });
 
@@ -490,7 +502,7 @@ test("fails when package-lock.json resolves a different @deque/axe-auth", () => 
   assert.equal(result.status, 1);
   assert.match(
     result.stderr,
-    /1\.6\.1\s+package-lock\.json\s+packages\["node_modules\/@deque\/axe-auth"\]\.version/,
+    /1\.6\.1\s+plugins\/axe-accessibility\/package-lock\.json\s+packages\["node_modules\/@deque\/axe-auth"\]\.version/,
   );
 });
 
@@ -506,7 +518,7 @@ test("fails when package-lock.json nests a different copy of a package npx runs"
   assert.equal(result.status, 1);
   assert.match(
     result.stderr,
-    /1\.5\.0\s+package-lock\.json\s+packages\["node_modules\/axe-mcp-server\/node_modules\/@deque\/axe-auth"\]\.version/,
+    /1\.5\.0\s+plugins\/axe-accessibility\/package-lock\.json\s+packages\["node_modules\/axe-mcp-server\/node_modules\/@deque\/axe-auth"\]\.version/,
   );
 });
 
@@ -535,7 +547,7 @@ test("fails when package-lock.json has only a nested copy of a package npx runs"
   assert.equal(result.status, 1);
   assert.match(
     result.stderr,
-    /\(missing\)\s+package-lock\.json\s+packages\["node_modules\/@deque\/axe-auth"\]\.version/,
+    /\(missing\)\s+plugins\/axe-accessibility\/package-lock\.json\s+packages\["node_modules\/@deque\/axe-auth"\]\.version/,
   );
 });
 
@@ -547,11 +559,11 @@ test("fails when package.json does not depend on a package npx runs", () => {
   assert.equal(result.status, 1);
   assert.match(
     result.stderr,
-    /\(missing\)\s+package\.json\s+dependencies\.axe-mcp-server/,
+    /\(missing\)\s+plugins\/axe-accessibility\/package\.json\s+dependencies\.axe-mcp-server/,
   );
   assert.match(
     result.stderr,
-    /\(missing\)[\s\S]*package-lock\.json\s+packages\[""\]\.dependencies\.axe-mcp-server/,
+    /\(missing\)[\s\S]*plugins\/axe-accessibility\/package-lock\.json\s+packages\[""\]\.dependencies\.axe-mcp-server/,
   );
 });
 
@@ -565,19 +577,19 @@ test("fails when package-lock.json has no entry for a package npx runs", () => {
   assert.equal(result.status, 1);
   assert.match(
     result.stderr,
-    /\(missing\)\s+package-lock\.json\s+packages\["node_modules\/@deque\/axe-auth"\]\.version/,
+    /\(missing\)\s+plugins\/axe-accessibility\/package-lock\.json\s+packages\["node_modules\/@deque\/axe-auth"\]\.version/,
   );
 });
 
 test("fails when there is no package-lock.json", () => {
   const result = check(
     { "README.md": readme },
-    { deleted: ["package-lock.json"] },
+    { deleted: ["plugins/axe-accessibility/package-lock.json"] },
   );
   assert.equal(result.status, 1);
   assert.match(
     result.stderr,
-    /\(missing\)[\s\S]*package-lock\.json\s+packages\["node_modules\/axe-mcp-server"\]\.version/,
+    /\(missing\)[\s\S]*plugins\/axe-accessibility\/package-lock\.json\s+packages\["node_modules\/axe-mcp-server"\]\.version/,
   );
 });
 

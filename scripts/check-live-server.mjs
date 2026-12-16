@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
+import { PLUGIN_DIR } from "./plugin-paths.mjs";
 
 // Starts the Axe MCP Server the way the plugin's .mcp.json does and checks that
 // what the skills document still matches it: every analyze/remediate parameter
@@ -11,7 +12,9 @@ import { fileURLToPath } from "node:url";
 // exactly the fields field-mapping.md lists. Only a plain analyze with Advanced
 // Rules disabled is called, because guided tests, Advanced Rules, and
 // remediate spend AI credits. Run nightly by .github/workflows/live-server.yml.
-const root = fileURLToPath(new URL("..", import.meta.url));
+const root =
+  process.argv[2] ??
+  fileURLToPath(new URL(`../${PLUGIN_DIR}`, import.meta.url));
 const FIELD_MAPPING = "skills/mcp-usage/references/field-mapping.md";
 const PAGE = fileURLToPath(
   new URL("./fixtures/live-check-page.html", import.meta.url),

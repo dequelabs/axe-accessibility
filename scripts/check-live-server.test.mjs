@@ -13,8 +13,12 @@ import {
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PLUGIN_DIR } from "./plugin-paths.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
+const script = fileURLToPath(
+  new URL("./check-live-server.mjs", import.meta.url),
+);
 
 // The analyze and remediate tool definitions published by Axe MCP Server 1.6.0
 // for an account entitled to every documented feature.
@@ -259,17 +263,14 @@ function check({
   const dir = mkdtempSync(join(tmpdir(), "axe-live-check-"));
   try {
     const plugin = join(dir, "plugin");
-    for (const path of [".mcp.json", "scripts", "skills"]) {
-      cpSync(join(root, path), join(plugin, path), { recursive: true });
-    }
+    cpSync(join(root, PLUGIN_DIR), plugin, { recursive: true });
     editSkills(join(plugin, "skills"));
     writeFileSync(join(dir, "server.mjs"), stubServer);
     writeFileSync(join(dir, "npx"), stubNpx);
     chmodSync(join(dir, "npx"), 0o755);
     writeFileSync(join(dir, "tools.json"), JSON.stringify(tools));
     writeFileSync(join(dir, "analyze.json"), JSON.stringify(analyze));
-    const script = join(plugin, "scripts/check-live-server.mjs");
-    const result = spawnSync(process.execPath, [script], {
+    const result = spawnSync(process.execPath, [script, plugin], {
       encoding: "utf8",
       timeout: 30_000,
       env: {

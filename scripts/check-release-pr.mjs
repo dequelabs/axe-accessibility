@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { readChangelogSection } from "./changelog-section.mjs";
+import { MARKETPLACE, PLUGIN } from "./plugin-paths.mjs";
 
 // Only release PRs may change what users install: plugin.json's version and
 // the marketplace entry's source. Users get a new copy only when the
@@ -12,8 +13,8 @@ import { readChangelogSection } from "./changelog-section.mjs";
 // this repo count. A PR into develop may bring the version and source up to
 // main's: that releases nothing new. Checking the result rather than the branch
 // lets a conflicted sync PR be resolved on a branch off develop.
-const PLUGIN = ".claude-plugin/plugin.json";
-const MARKETPLACE = ".claude-plugin/marketplace.json";
+// Releases before the plugin moved into its own directory kept it at the root.
+const LEGACY_PLUGIN = ".claude-plugin/plugin.json";
 
 const root = process.argv[2] ?? ".";
 const {
@@ -48,8 +49,16 @@ function readAt(revision, path) {
   return JSON.parse(text);
 }
 
+function readPlugin(revision) {
+  try {
+    return readAt(revision, PLUGIN);
+  } catch {
+    return readAt(revision, LEGACY_PLUGIN);
+  }
+}
+
 function released(revision) {
-  const plugin = readAt(revision, PLUGIN);
+  const plugin = readPlugin(revision);
   const entry = readAt(revision, MARKETPLACE).plugins?.find(
     (p) => p.name === plugin.name,
   );

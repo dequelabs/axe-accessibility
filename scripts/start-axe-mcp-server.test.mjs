@@ -11,8 +11,9 @@ import {
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { PLUGIN_DIR } from "./plugin-paths.mjs";
 
-const root = fileURLToPath(new URL("..", import.meta.url));
+const root = fileURLToPath(new URL(`../${PLUGIN_DIR}`, import.meta.url));
 const mcpConfig = JSON.parse(readFileSync(join(root, ".mcp.json"), "utf8"));
 const server = mcpConfig.mcpServers["axe-mcp-server"];
 

@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, extname, join } from "node:path";
+import { MARKETPLACE, PLUGIN, PLUGIN_DIR } from "./plugin-paths.mjs";
 
 // Only phrasings that state the *current* pin are listed, so prose about past
 // releases ("needs 1.5.0+", "since server 1.4.0") is ignored by default. A new
@@ -30,14 +31,16 @@ const PINS = {
 };
 const SCANNED = new Set([".md", ".json", ".sh", ".yml", ".yaml"]);
 // CHANGELOG.md records past releases, so the pins it mentions are history.
-const SKIPPED = new Set(["package-lock.json", "CHANGELOG.md"]);
-const PLUGIN = ".claude-plugin/plugin.json";
-const MARKETPLACE = ".claude-plugin/marketplace.json";
+const SKIPPED = new Set([
+  "package-lock.json",
+  "pnpm-lock.yaml",
+  "CHANGELOG.md",
+]);
 // The plugin directory refuses a plugin that runs `npx -y <package>` unless that
-// exact version is in package.json and package-lock.json at the plugin root. It
-// refused pnpm-lock.yaml (see #70).
-const PACKAGE = "package.json";
-const LOCK = "package-lock.json";
+// exact version is in package.json and package-lock.json beside the plugin, with
+// no package manager settings file there. It refused pnpm-lock.yaml (see #70).
+const PACKAGE = `${PLUGIN_DIR}/package.json`;
+const LOCK = `${PLUGIN_DIR}/package-lock.json`;
 const NPX_PACKAGES = ["axe-mcp-server", "@deque/axe-auth"];
 const PUBLIC_REGISTRY = "https://registry.npmjs.org/";
 

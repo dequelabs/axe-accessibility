@@ -14,9 +14,10 @@ function manifests(
   version,
   ref = `v${version}`,
   url = "https://example.test/x.git",
+  plugin = "plugins/axe-accessibility/.claude-plugin/plugin.json",
 ) {
   return {
-    ".claude-plugin/plugin.json": JSON.stringify({
+    [plugin]: JSON.stringify({
       name: "axe-accessibility",
       version,
     }),
@@ -51,6 +52,7 @@ function check({
   from = "dequelabs/axe-accessibility",
   base: baseFiles = manifests("0.3.2"),
   released,
+  removed = [],
   env = {},
 }) {
   const dir = mkdtempSync(join(tmpdir(), "release-pr-"));
@@ -70,6 +72,7 @@ function check({
     git(dir, "reset", "-q", "--hard", base);
   }
   write(dir, changes);
+  for (const name of removed) git(dir, "rm", "-q", name);
   git(dir, "add", "-A");
   git(dir, "commit", "-qm", "head", "--allow-empty");
   return spawnSync(process.execPath, [script, dir], {
@@ -99,6 +102,50 @@ test("passes a PR that leaves the version and ref alone", () => {
     changes: { "README.md": "docs" },
     branch: "fix-typo",
     title: "docs: Fix a typo",
+  });
+  assert.equal(result.status, 0, result.stderr);
+});
+
+// main keeps the plugin at the repository root until the first release after
+// the plugin moved into its own directory.
+const LEGACY = ".claude-plugin/plugin.json";
+const legacy = (version) =>
+  manifests(version, `v${version}`, "https://example.test/x.git", LEGACY);
+
+test("passes a PR that moves the plugin into its directory", () => {
+  const result = check({
+    base: legacy("0.3.2"),
+    changes: manifests("0.3.2"),
+    removed: [LEGACY],
+    branch: "plugin-subdirectory",
+    title: "refactor: Move the plugin into its own directory",
+  });
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test("passes the first release PR after the plugin moved", () => {
+  const result = check({
+    base: legacy("0.3.2"),
+    changes: {
+      ...release040,
+      ".claude-plugin/marketplace.json": JSON.stringify({
+        plugins: [
+          {
+            name: "axe-accessibility",
+            source: {
+              source: "git-subdir",
+              url: "https://example.test/x.git",
+              path: "plugins/axe-accessibility",
+              ref: "v0.4.0",
+            },
+          },
+        ],
+      }),
+    },
+    removed: [LEGACY],
+    branch: "release-0.4.0",
+    title: "chore(release): v0.4.0",
+    into: "main",
   });
   assert.equal(result.status, 0, result.stderr);
 });
