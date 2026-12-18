@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
@@ -394,6 +395,9 @@ function launchServer(apiKey) {
       .replaceAll("${CLAUDE_PLUGIN_ROOT}", root)
       .replaceAll("${user_config.api_key}", apiKey);
   const child = spawn(server.command, server.args.map(substitute), {
+    // npm refuses to run inside this repository, and Claude Code starts the
+    // server from the user's project anyway.
+    cwd: tmpdir(),
     env: {
       ...process.env,
       ...Object.fromEntries(
