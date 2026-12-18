@@ -70,6 +70,8 @@ Run locally for development:
 claude --plugin-dir /path/to/axe-accessibility
 ```
 
+Run it from another project, not from this checkout: the server starts with npx, and npm refuses to run inside this repository.
+
 Install from the Deque-hosted marketplace (this repo doubles as one):
 
 ```
