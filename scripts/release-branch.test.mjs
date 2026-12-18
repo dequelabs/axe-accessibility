@@ -5,7 +5,6 @@ import {
   chmodSync,
   mkdirSync,
   mkdtempSync,
-  readFileSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -295,18 +294,33 @@ test("makes no commit when the build matches the previous release", () => {
   );
 });
 
-test("ignores the repository's gitignore when committing the build", () => {
+test("commits files that git would otherwise ignore", () => {
   const work = releaseRemote();
-  write(work, { ".gitignore": "*.json\n" });
-  git(work, "add", ".gitignore");
+  write(work, { ".git/info/exclude": "*.json\n" });
 
-  const commit = commitRelease(work, plugin({ "package.json": "{}" }), {
+  const commit = commitRelease(
+    work,
+    plugin({ "package.json": "{}", ".gitignore": "*.md\n", "README.md": "" }),
+    { parent: null, version: "0.5.0", source: SOURCE },
+  );
+
+  assert.deepEqual(git(work, "ls-tree", "--name-only", commit).split("\n"), [
+    ".gitignore",
+    "README.md",
+    "package.json",
+  ]);
+});
+
+test("leaves the repository's index and working tree alone", () => {
+  const work = releaseRemote();
+  write(work, { "staged.md": "staged" });
+  git(work, "add", "staged.md");
+
+  commitRelease(work, plugin({ "package.json": "{}" }), {
     parent: null,
     version: "0.5.0",
     source: SOURCE,
   });
 
-  assert.equal(git(work, "ls-tree", "--name-only", commit), "package.json");
-  assert.equal(readFileSync(join(work, ".gitignore"), "utf8"), "*.json\n");
-  assert.equal(git(work, "status", "--porcelain"), "A  .gitignore");
+  assert.equal(git(work, "status", "--porcelain"), "A  staged.md");
 });

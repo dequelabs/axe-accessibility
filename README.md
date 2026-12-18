@@ -58,7 +58,7 @@ Every package the plugin launches with `npx`, and the Docker image it documents,
 
 Where the guidance and the server ever diverge, the server wins and the agent still gets it right: the Axe MCP Server builds its tool descriptions and input schemas at startup, so the live description of `analyze` always carries the current parameters and response shape. The skills tell agents to treat that as authoritative. `serverInfo.version` in the MCP `initialize` response reports what is actually running.
 
-**Updating for a new server release** (maintainers): users get a new server only through a plugin release. See [Pinned versions](AGENTS.md#pinned-versions) for the steps; users get the change with the next [release](RELEASING.md).
+**Updating for a new server release** (maintainers): users get a new server only through a plugin release. See [Pinned versions](https://github.com/dequelabs/axe-accessibility/blob/develop/AGENTS.md#pinned-versions) for the steps; users get the change with the next [release](https://github.com/dequelabs/axe-accessibility/blob/develop/RELEASING.md).
 
 Run `/axe-accessibility:mcp-setup` to configure either one, for any supported client. Full snippets for all four distribution × auth combinations are in `skills/mcp-setup/references/client-configs.md`.
 
@@ -81,11 +81,11 @@ The plugin is also listed in the [Claude plugin directory](https://claude.com/pl
 
 ## Development
 
-Setup, checks, and conventions are in [CONTRIBUTING.md](CONTRIBUTING.md).
+Setup, checks, and conventions are in [CONTRIBUTING.md](https://github.com/dequelabs/axe-accessibility/blob/develop/CONTRIBUTING.md).
 
 ## Publishing
 
-Two distribution paths, not mutually exclusive. Each receives releases differently; [RELEASING.md](RELEASING.md) covers how to cut one:
+Two distribution paths, not mutually exclusive. Each receives releases differently; [RELEASING.md](https://github.com/dequelabs/axe-accessibility/blob/develop/RELEASING.md) covers how to cut one:
 
 1. **Self-hosted marketplace** — this repo doubles as one. `/plugin marketplace add dequelabs/axe-accessibility` reads `.claude-plugin/marketplace.json` from the default branch, `develop`, and its entry installs the plugin from the latest release's tag, never from a branch. Changes to the entry's own metadata, such as its description, still reach users from `develop` directly. A release reaches the marketplace when the sync PR that merges `main` back into `develop` merges. Existing installs move to a new release when the user runs `claude plugin update axe-accessibility@deque`, or on their own if the user turned on auto-update for the `deque` marketplace; Claude Code replaces an install only when the version changes.
 2. **[Claude plugin directory](https://claude.com/plugins)** — submissions need a **public** GitHub repo and a passing validate:

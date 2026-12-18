@@ -43,6 +43,10 @@ jobs:
             VERSION=$(gh api "repos/${GITHUB_REPOSITORY}/contents/.claude-plugin/plugin.json?ref=${HEAD_SHA}" --jq .content | base64 -d | jq -r .version)
             TAG="v${VERSION}"
           fi
+          if ! [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::${TAG} isn't a release tag like v0.5.0."
+            exit 1
+          fi
           if ! gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" --silent 2>/dev/null; then
             echo "::error::${TAG} isn't tagged."
             exit 1
@@ -50,19 +54,17 @@ jobs:
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
         with:
-          ref: ${{ steps.tag.outputs.tag }}
+          ref: refs/tags/${{ steps.tag.outputs.tag }}
           persist-credentials: false
       - uses: ./.github/actions/deps
       - name: Build the plugin
         run: |
           node scripts/release-branch.mjs build "$RUNNER_TEMP/plugin"
           pnpm exec claude plugin validate --strict "$RUNNER_TEMP/plugin/.claude-plugin/plugin.json"
-      # A plain push, never a force push: the branch's history is never
-      # rewritten, so a push that isn't a fast-forward fails instead.
-      - name: Commit and push
+      - name: Commit
+        id: commit
         env:
           TAG: ${{ steps.tag.outputs.tag }}
-          PAT: ${{ secrets.PAT }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -74,6 +76,14 @@ jobs:
           COMMIT=$(node scripts/release-branch.mjs commit "$RUNNER_TEMP/plugin" "${TAG#v}" "$(git rev-parse HEAD)" "$PARENT")
           if [ -z "$COMMIT" ]; then
             echo "The release branch already holds ${TAG}."
-            exit 0
           fi
-          git push "https://x-access-token:${PAT}@github.com/${GITHUB_REPOSITORY}.git" "${COMMIT}:refs/heads/release"
+          echo "commit=${COMMIT}" >> "$GITHUB_OUTPUT"
+      # Only this step sees the token, and it runs no dependency code or git
+      # hooks. A plain push, never a force push: the branch's history is never
+      # rewritten, so a push that isn't a fast-forward fails instead.
+      - name: Push
+        if: steps.commit.outputs.commit != ''
+        env:
+          COMMIT: ${{ steps.commit.outputs.commit }}
+          PAT: ${{ secrets.PAT }}
+        run: git -c core.hooksPath=/dev/null push "https://x-access-token:${PAT}@github.com/${GITHUB_REPOSITORY}.git" "${COMMIT}:refs/heads/release"
