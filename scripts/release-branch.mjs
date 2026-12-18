@@ -167,6 +167,12 @@ function isOlder(version, than) {
 }
 
 export function commitRelease(repo, dir, { parent, version, source }) {
+  const built = JSON.parse(
+    readFileSync(join(dir, ".claude-plugin/plugin.json"), "utf8"),
+  ).version;
+  if (built !== version) {
+    throw new Error(`plugin.json says ${built}, not ${version}.`);
+  }
   if (parent) {
     const { version: current } = JSON.parse(
       git(repo, ["show", `${parent}:.claude-plugin/plugin.json`]),
