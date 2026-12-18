@@ -5,6 +5,7 @@ deque
 dequelabs
 dequesystems
 dismissibility
+EBADDEVENGINES
 esac
 evenodd
 flexbox
@@ -12,6 +13,7 @@ focusability
 frontmatter
 Hotfixes
 infocus
+isexe
 linkinator
 lockfiles
 ludeeus

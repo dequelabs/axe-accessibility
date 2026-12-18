@@ -97,7 +97,7 @@ Two distribution paths, not mutually exclusive. Each receives releases different
 
    Submissions are made from [claude.ai](https://claude.ai/admin-settings/directory/submissions/plugins/new) or [Console](https://platform.claude.com/plugins/submit). Status and feedback appear on the [Directory page](https://claude.ai/admin-settings/directory/submissions) in organization settings.
 
-   The listing tracks `main`, which changes only when a release PR merges, so the directory sees only released versions. The tracked branch is set in the directory's submission settings, not in this repo. A new commit on `main` reaches directory users once it passes the directory's checks.
+   The listing tracks the `release` branch, set in the directory's submission settings. The **Release branch** workflow adds a commit to it for each release tagged on `main`, holding only the files the plugin uses at runtime and a `package-lock.json` for the packages its launch script runs, so the directory sees only released versions and installs skip the repository's development tooling. A new commit on `release` reaches directory users once it passes the directory's checks.
 
    The [Connectors Directory](https://claude.com/docs/connectors/directory) is separate and lists remote MCP servers only. The Axe MCP Server runs locally, so the plugin directory is the route for this plugin. See the [review criteria](https://claude.com/docs/connectors/building/review-criteria).
 

@@ -1,0 +1,79 @@
+name: Release branch
+
+# Once Release has tagged a release on main, adds a commit to the `release`
+# branch holding only the plugin's runtime files and a package-lock.json derived
+# from pnpm-lock.yaml. The Claude plugin directory reads the plugin from that
+# branch (#76). Run it by hand with a tag to rebuild a release.
+on:
+  workflow_run:
+    workflows:
+      - Release
+    types:
+      - completed
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build, such as v0.5.0
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Find the release tag
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          TAG="$INPUT_TAG"
+          if [ -z "$TAG" ]; then
+            VERSION=$(gh api "repos/${GITHUB_REPOSITORY}/contents/.claude-plugin/plugin.json?ref=${HEAD_SHA}" --jq .content | base64 -d | jq -r .version)
+            TAG="v${VERSION}"
+          fi
+          if ! gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" --silent 2>/dev/null; then
+            echo "::error::${TAG} isn't tagged."
+            exit 1
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ steps.tag.outputs.tag }}
+          persist-credentials: false
+      - uses: ./.github/actions/deps
+      - name: Build the plugin
+        run: |
+          node scripts/release-branch.mjs build "$RUNNER_TEMP/plugin"
+          pnpm exec claude plugin validate --strict "$RUNNER_TEMP/plugin/.claude-plugin/plugin.json"
+      # A plain push, never a force push: the branch's history is never
+      # rewritten, so a push that isn't a fast-forward fails instead.
+      - name: Commit and push
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+          PAT: ${{ secrets.PAT }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          PARENT=""
+          if git ls-remote --exit-code origin refs/heads/release >/dev/null; then
+            git fetch --quiet origin release
+            PARENT=$(git rev-parse FETCH_HEAD)
+          fi
+          COMMIT=$(node scripts/release-branch.mjs commit "$RUNNER_TEMP/plugin" "${TAG#v}" "$(git rev-parse HEAD)" "$PARENT")
+          if [ -z "$COMMIT" ]; then
+            echo "The release branch already holds ${TAG}."
+            exit 0
+          fi
+          git push "https://x-access-token:${PAT}@github.com/${GITHUB_REPOSITORY}.git" "${COMMIT}:refs/heads/release"

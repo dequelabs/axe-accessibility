@@ -26,7 +26,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/deps
-      - run: npm run check:format
+      - run: pnpm run check:format
   lint:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -35,7 +35,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/deps
-      - run: npm run check:lint
+      - run: pnpm run check:lint
   spelling:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -44,7 +44,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/deps
-      - run: npm run check:spelling
+      - run: pnpm run check:spelling
   shell:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -63,7 +63,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/deps
-      - run: npm run check:manifests
+      - run: pnpm run check:manifests
   links:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -72,7 +72,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/deps
-      - run: npm run check:links
+      - run: pnpm run check:links
   workflow-timeouts:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -81,7 +81,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/deps
-      - run: npm run check:workflow-timeouts
+      - run: pnpm run check:workflow-timeouts
   versions:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -90,7 +90,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/deps
-      - run: npm run check:versions
+      - run: pnpm run check:versions
   test:
     strategy:
       fail-fast: false
@@ -103,4 +103,13 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/deps
-      - run: npm test
+      - run: pnpm test
+  release-branch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/deps
+      - run: pnpm run check:release-branch
