@@ -5,13 +5,13 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { parse } from "yaml";
 
 // The Claude plugin directory reads the plugin from the root of the `release`
 // branch (#76). It requires a package-lock.json there covering every package
@@ -107,7 +107,9 @@ function writeJson(file, value) {
 // Installs the runtime dependencies exactly as pnpm-lock.yaml locks them, in
 // npm's node_modules layout, then has npm describe that tree. Resolving afresh
 // with npm would pick up newer versions pnpm-lock.yaml never locked.
-function buildLock(root, pkg) {
+async function buildLock(root, pkg) {
+  // Imported here so `commit` runs without installed dependencies.
+  const { parse } = await import("yaml");
   const work = mkdtempSync(join(tmpdir(), "release-lock-"));
   try {
     for (const file of [
@@ -146,11 +148,11 @@ function buildLock(root, pkg) {
   }
 }
 
-export function build(root, out) {
+export async function build(root, out) {
   const pkg = pluginPackage(
     JSON.parse(readFileSync(join(root, "package.json"), "utf8")),
   );
-  const lock = buildLock(root, pkg);
+  const lock = await buildLock(root, pkg);
   copyRuntimeFiles(root, out);
   writeJson(join(out, "package.json"), pkg);
   writeJson(join(out, "package-lock.json"), lock);
@@ -190,14 +192,14 @@ export function commitRelease(repo, dir, { parent, version, source }) {
   }
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   const [command, ...args] = process.argv.slice(2);
   if (command === "build") {
-    build(".", resolve(args[0]));
+    await build(".", resolve(args[0]));
   } else if (command === "check") {
     const out = mkdtempSync(join(tmpdir(), "release-check-"));
     try {
-      build(".", out);
+      await build(".", out);
       execFileSync(
         "claude",
         [

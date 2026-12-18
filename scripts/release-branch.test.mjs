@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import {
   chmodSync,
+  cpSync,
   mkdirSync,
   mkdtempSync,
   statSync,
@@ -10,6 +11,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   commitRelease,
   completeLock,
@@ -323,4 +325,24 @@ test("leaves the repository's index and working tree alone", () => {
   });
 
   assert.equal(git(work, "status", "--porcelain"), "A  staged.md");
+});
+
+// The workflow commits and pushes in a job that installs no dependencies, so
+// third-party code never runs alongside the deploy key.
+test("commits without any installed dependencies", () => {
+  const work = releaseRemote();
+  const scripts = mkdtempSync(join(tmpdir(), "release-script-"));
+  cpSync(
+    fileURLToPath(new URL("./release-branch.mjs", import.meta.url)),
+    join(scripts, "release-branch.mjs"),
+  );
+  const built = plugin({ "a.md": "1" });
+
+  const commit = execFileSync(
+    process.execPath,
+    [join(scripts, "release-branch.mjs"), "commit", built, "0.5.0", SOURCE],
+    { cwd: work, encoding: "utf8" },
+  ).trim();
+
+  assert.equal(git(work, "ls-tree", "--name-only", commit), "a.md");
 });

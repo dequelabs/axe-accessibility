@@ -26,10 +26,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publish:
+  build:
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
     steps:
       - name: Find the release tag
         id: tag
@@ -61,10 +63,40 @@ jobs:
         run: |
           node scripts/release-branch.mjs build "$RUNNER_TEMP/plugin"
           pnpm exec claude plugin validate --strict "$RUNNER_TEMP/plugin/.claude-plugin/plugin.json"
+      # tar keeps the launch script's executable bit, which artifacts drop.
+      - name: Pack the plugin
+        run: tar -C "$RUNNER_TEMP/plugin" -cf "$RUNNER_TEMP/plugin.tar" .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: plugin
+          path: ${{ runner.temp }}/plugin.tar
+          retention-days: 7
+  # Holds the deploy key, the only credential that can write to `release`. The
+  # environment admits only runs from develop, and this job runs no third-party
+  # code: no dependencies are installed, and git hooks are off for the push.
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release-branch
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: refs/tags/${{ needs.build.outputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/download-artifact@v8
+        with:
+          name: plugin
+          path: ${{ runner.temp }}
+      - name: Unpack the plugin
+        run: mkdir "$RUNNER_TEMP/plugin" && tar -C "$RUNNER_TEMP/plugin" -xf "$RUNNER_TEMP/plugin.tar"
       - name: Commit
         id: commit
         env:
-          TAG: ${{ steps.tag.outputs.tag }}
+          TAG: ${{ needs.build.outputs.tag }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -78,12 +110,19 @@ jobs:
             echo "The release branch already holds ${TAG}."
           fi
           echo "commit=${COMMIT}" >> "$GITHUB_OUTPUT"
-      # Only this step sees the token, and it runs no dependency code or git
-      # hooks. A plain push, never a force push: the branch's history is never
+      # A plain push, never a force push: the branch's history is never
       # rewritten, so a push that isn't a fast-forward fails instead.
       - name: Push
         if: steps.commit.outputs.commit != ''
         env:
           COMMIT: ${{ steps.commit.outputs.commit }}
-          PAT: ${{ secrets.PAT }}
-        run: git -c core.hooksPath=/dev/null push "https://x-access-token:${PAT}@github.com/${GITHUB_REPOSITORY}.git" "${COMMIT}:refs/heads/release"
+          DEPLOY_KEY: ${{ secrets.RELEASE_BRANCH_DEPLOY_KEY }}
+        run: |
+          SSH_DIR="$RUNNER_TEMP/ssh"
+          mkdir -m 700 "$SSH_DIR"
+          printf '%s\n' "$DEPLOY_KEY" > "$SSH_DIR/key"
+          chmod 600 "$SSH_DIR/key"
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$SSH_DIR/known_hosts"
+          export GIT_SSH_COMMAND="ssh -i $SSH_DIR/key -o IdentitiesOnly=yes -o UserKnownHostsFile=$SSH_DIR/known_hosts -o StrictHostKeyChecking=yes"
+          git -c core.hooksPath=/dev/null push "git@github.com:${GITHUB_REPOSITORY}.git" "${COMMIT}:refs/heads/release"
+          rm -rf "$SSH_DIR"
