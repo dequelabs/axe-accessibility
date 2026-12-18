@@ -259,39 +259,67 @@ test("commits the built plugin as the root of a new branch", () => {
 
 test("adds each release on top of the previous one", () => {
   const work = releaseRemote();
-  const first = commitRelease(work, plugin({ "a.md": "1" }), {
-    parent: null,
-    version: "0.5.0",
-    source: SOURCE,
-  });
+  const first = commitRelease(
+    work,
+    plugin({
+      "a.md": "1",
+      ".claude-plugin/plugin.json": '{"version":"0.5.0"}',
+    }),
+    {
+      parent: null,
+      version: "0.5.0",
+      source: SOURCE,
+    },
+  );
 
-  const second = commitRelease(work, plugin({ "b.md": "2" }), {
-    parent: first,
-    version: "0.6.0",
-    source: SOURCE,
-  });
+  const second = commitRelease(
+    work,
+    plugin({
+      "b.md": "2",
+      ".claude-plugin/plugin.json": '{"version":"0.5.0"}',
+    }),
+    {
+      parent: first,
+      version: "0.6.0",
+      source: SOURCE,
+    },
+  );
 
   assert.equal(git(work, "rev-parse", `${second}^`), first);
   assert.deepEqual(
     git(work, "ls-tree", "-r", "--name-only", second).split("\n"),
-    ["b.md"],
+    [".claude-plugin/plugin.json", "b.md"],
   );
 });
 
 test("makes no commit when the build matches the previous release", () => {
   const work = releaseRemote();
-  const first = commitRelease(work, plugin({ "a.md": "1" }), {
-    parent: null,
-    version: "0.5.0",
-    source: SOURCE,
-  });
-
-  assert.equal(
-    commitRelease(work, plugin({ "a.md": "1" }), {
-      parent: first,
+  const first = commitRelease(
+    work,
+    plugin({
+      "a.md": "1",
+      ".claude-plugin/plugin.json": '{"version":"0.5.0"}',
+    }),
+    {
+      parent: null,
       version: "0.5.0",
       source: SOURCE,
-    }),
+    },
+  );
+
+  assert.equal(
+    commitRelease(
+      work,
+      plugin({
+        "a.md": "1",
+        ".claude-plugin/plugin.json": '{"version":"0.5.0"}',
+      }),
+      {
+        parent: first,
+        version: "0.5.0",
+        source: SOURCE,
+      },
+    ),
     null,
   );
 });
@@ -345,4 +373,23 @@ test("commits without any installed dependencies", () => {
   ).trim();
 
   assert.equal(git(work, "ls-tree", "--name-only", commit), "a.md");
+});
+
+test("refuses to put an older release on top of a newer one", () => {
+  const work = releaseRemote();
+  const newer = commitRelease(
+    work,
+    plugin({ ".claude-plugin/plugin.json": '{"version":"0.10.0"}' }),
+    { parent: null, version: "0.10.0", source: SOURCE },
+  );
+
+  assert.throws(
+    () =>
+      commitRelease(
+        work,
+        plugin({ ".claude-plugin/plugin.json": '{"version":"0.9.0"}' }),
+        { parent: newer, version: "0.9.0", source: SOURCE },
+      ),
+    /v0\.9\.0 is older than v0\.10\.0/,
+  );
 });

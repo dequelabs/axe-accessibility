@@ -53,6 +53,13 @@ jobs:
             echo "::error::${TAG} isn't tagged."
             exit 1
           fi
+          # Anyone who can push can create a tag, but only reviewed release PRs
+          # reach main.
+          STATUS=$(gh api "repos/${GITHUB_REPOSITORY}/compare/main...${TAG}" --jq .status)
+          if [ "$STATUS" != "behind" ] && [ "$STATUS" != "identical" ]; then
+            echo "::error::${TAG} isn't on main."
+            exit 1
+          fi
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7
         with:
@@ -80,9 +87,10 @@ jobs:
     timeout-minutes: 10
     environment: release-branch
     steps:
+      # The workflow's own revision, from develop, not the tag's: no code from
+      # the tag runs alongside the deploy key.
       - uses: actions/checkout@v7
         with:
-          ref: refs/tags/${{ needs.build.outputs.tag }}
           persist-credentials: false
       - uses: actions/setup-node@v7
         with:
@@ -105,7 +113,9 @@ jobs:
             git fetch --quiet origin release
             PARENT=$(git rev-parse FETCH_HEAD)
           fi
-          COMMIT=$(node scripts/release-branch.mjs commit "$RUNNER_TEMP/plugin" "${TAG#v}" "$(git rev-parse HEAD)" "$PARENT")
+          git fetch --quiet origin "refs/tags/${TAG}:refs/tags/${TAG}"
+          SOURCE=$(git rev-parse "${TAG}^{commit}")
+          COMMIT=$(node scripts/release-branch.mjs commit "$RUNNER_TEMP/plugin" "${TAG#v}" "$SOURCE" "$PARENT")
           if [ -z "$COMMIT" ]; then
             echo "The release branch already holds ${TAG}."
           fi

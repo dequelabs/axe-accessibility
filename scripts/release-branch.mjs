@@ -160,7 +160,24 @@ export async function build(root, out) {
 
 // Commits `dir` as the whole tree on top of `parent`, without touching the
 // repository's own index or working tree. Returns null when nothing changed.
+function isOlder(version, than) {
+  const [a, b] = [version, than].map((v) => v.split(".").map(Number));
+  const i = a.findIndex((part, index) => part !== b[index]);
+  return i !== -1 && a[i] < b[i];
+}
+
 export function commitRelease(repo, dir, { parent, version, source }) {
+  if (parent) {
+    const { version: current } = JSON.parse(
+      git(repo, ["show", `${parent}:.claude-plugin/plugin.json`]),
+    );
+    // Rebuilding an older tag would move directory users back to it.
+    if (isOlder(version, current)) {
+      throw new Error(
+        `v${version} is older than v${current}, which the release branch already holds.`,
+      );
+    }
+  }
   const gitDir = git(repo, ["rev-parse", "--absolute-git-dir"]);
   const scratch = mkdtempSync(join(tmpdir(), "release-index-"));
   try {
