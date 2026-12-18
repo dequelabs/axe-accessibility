@@ -2,9 +2,11 @@ import { execFileSync } from "node:child_process";
 import {
   copyFileSync,
   cpSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   realpathSync,
   rmSync,
   writeFileSync,
@@ -158,14 +160,100 @@ export async function build(root, out) {
   writeJson(join(out, "package-lock.json"), lock);
 }
 
-// Commits `dir` as the whole tree on top of `parent`, without touching the
-// repository's own index or working tree. Returns null when nothing changed.
+// The build job runs development dependencies, which could tamper with what it
+// packs, so the job that pushes checks the build against the tagged commit:
+// the runtime files byte for byte, and the lockfile against pnpm-lock.yaml.
+export function verifyBuild(repo, dir, source) {
+  const problems = [];
+  const expected = new Map(
+    git(repo, ["ls-tree", "-r", "-z", source, "--", ...RUNTIME_FILES])
+      .split("\0")
+      .filter(Boolean)
+      .map((line) => {
+        const [meta, file] = line.split("\t");
+        const [mode, , blob] = meta.split(" ");
+        return [file, `${mode} ${blob}`];
+      }),
+  );
+  const built = readdirSync(dir, { recursive: true })
+    .map((file) => file.split("\\").join("/"))
+    .filter((file) => !lstatSync(join(dir, file)).isDirectory())
+    .sort();
+  for (const file of built) {
+    if (file === "package.json" || file === "package-lock.json") continue;
+    const stat = lstatSync(join(dir, file));
+    if (stat.isSymbolicLink()) {
+      problems.push(`${file} is a symbolic link.`);
+    } else if (!expected.has(file)) {
+      problems.push(`${file} isn't one of ${source}'s runtime files.`);
+    } else {
+      const mode = stat.mode & 0o111 ? "100755" : "100644";
+      const blob = git(repo, ["hash-object", "--no-filters", join(dir, file)]);
+      if (expected.get(file) !== `${mode} ${blob}`) {
+        problems.push(`${file} differs from ${source}.`);
+      }
+    }
+  }
+  for (const file of expected.keys()) {
+    if (!built.includes(file)) problems.push(`${file} is missing.`);
+  }
+  const read = (file) => {
+    try {
+      return readFileSync(join(dir, file), "utf8");
+    } catch {
+      problems.push(`${file} is missing.`);
+      return null;
+    }
+  };
+  const pkg = read("package.json");
+  const tagged = `${JSON.stringify(
+    pluginPackage(JSON.parse(git(repo, ["show", `${source}:package.json`]))),
+    null,
+    2,
+  )}\n`;
+  if (pkg !== null && pkg !== tagged) {
+    problems.push(`package.json isn't the one ${source}'s package.json gives.`);
+  }
+  const npmLock = read("package-lock.json");
+  if (npmLock !== null) {
+    const integrities = new Set(
+      Array.from(
+        git(repo, ["show", `${source}:pnpm-lock.yaml`]).matchAll(
+          /integrity: ([^\s,}]+)/g,
+        ),
+        ([, integrity]) => integrity,
+      ),
+    );
+    for (const [key, entry] of Object.entries(JSON.parse(npmLock).packages)) {
+      if (key === "") continue;
+      const name = packageName(key);
+      const id = `${name}@${entry.version}`;
+      if (!integrities.has(entry.integrity)) {
+        problems.push(
+          `${id} has integrity ${entry.integrity}, which ${source}'s pnpm-lock.yaml doesn't lock.`,
+        );
+      }
+      const resolved = tarball(name, entry.version);
+      if (entry.resolved !== resolved) {
+        problems.push(`${id} resolves to ${entry.resolved}, not ${resolved}.`);
+      }
+    }
+  }
+  if (problems.length > 0) {
+    throw new Error(
+      `The build doesn't match ${source}:\n${problems.join("\n")}`,
+    );
+  }
+}
+
 function isOlder(version, than) {
   const [a, b] = [version, than].map((v) => v.split(".").map(Number));
   const i = a.findIndex((part, index) => part !== b[index]);
   return i !== -1 && a[i] < b[i];
 }
 
+// Commits `dir` as the whole tree on top of `parent`, without touching the
+// repository's own index or working tree. Returns null when nothing changed.
 export function commitRelease(repo, dir, { parent, version, source }) {
   const built = JSON.parse(
     readFileSync(join(dir, ".claude-plugin/plugin.json"), "utf8"),
@@ -238,6 +326,7 @@ if (import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
     }
   } else if (command === "commit") {
     const [dir, version, source, parent] = args;
+    verifyBuild(".", resolve(dir), source);
     const commit = commitRelease(".", resolve(dir), {
       parent: parent || null,
       version,

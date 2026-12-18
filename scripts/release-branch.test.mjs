@@ -6,7 +6,9 @@ import {
   cpSync,
   mkdirSync,
   mkdtempSync,
+  rmSync,
   statSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -17,6 +19,7 @@ import {
   completeLock,
   copyRuntimeFiles,
   pluginPackage,
+  verifyBuild,
 } from "./release-branch.mjs";
 
 function git(dir, ...args) {
@@ -338,27 +341,189 @@ test("leaves the repository's index and working tree alone", () => {
   assert.equal(git(work, "status", "--porcelain"), "A  staged.md");
 });
 
-// The workflow commits and pushes in a job that installs no dependencies, so
-// third-party code never runs alongside the deploy key.
-test("commits without any installed dependencies", () => {
-  const work = releaseRemote();
+// A tagged release and the plugin built from it, as the build job packs it.
+function taggedBuild() {
+  const root = repo();
+  write(root, {
+    ".claude-plugin/plugin.json": '{"version":"0.5.0"}',
+    "skills/a/SKILL.md": "a",
+    "scripts/start-axe-mcp-server.sh": "#!/bin/sh\n",
+    "AGENTS.md": "",
+    "package.json": JSON.stringify({
+      name: "p",
+      dependencies: { a: "1.0.0" },
+      devDependencies: { b: "1.0.0" },
+    }),
+    "pnpm-lock.yaml":
+      "packages:\n\n  a@1.0.0:\n    resolution: {integrity: sha512-a}\n",
+  });
+  chmodSync(join(root, "scripts/start-axe-mcp-server.sh"), 0o755);
+  git(root, "add", ".");
+  git(root, "commit", "-qm", "v0.5.0");
+  const built = mkdtempSync(join(tmpdir(), "release-built-"));
+  copyRuntimeFiles(root, built);
+  write(built, {
+    "package.json": `${JSON.stringify(
+      pluginPackage({ name: "p", dependencies: { a: "1.0.0" } }),
+      null,
+      2,
+    )}\n`,
+    "package-lock.json": lock({
+      version: "1.0.0",
+      resolved: "https://registry.npmjs.org/a/-/a-1.0.0.tgz",
+      integrity: "sha512-a",
+    }),
+  });
+  return { root, built, source: git(root, "rev-parse", "HEAD") };
+}
+
+function lock(a) {
+  return JSON.stringify({
+    packages: { "": { name: "p" }, "node_modules/a": a },
+  });
+}
+
+test("accepts a build that matches its tag", () => {
+  const { root, built, source } = taggedBuild();
+
+  assert.doesNotThrow(() => verifyBuild(root, built, source));
+});
+
+test("refuses a built file that differs from the tag's", () => {
+  const { root, built, source } = taggedBuild();
+  write(built, { "skills/a/SKILL.md": "changed" });
+
+  assert.throws(
+    () => verifyBuild(root, built, source),
+    /skills\/a\/SKILL\.md differs from/,
+  );
+});
+
+test("refuses a launch script that lost its executable bit", () => {
+  const { root, built, source } = taggedBuild();
+  chmodSync(join(built, "scripts/start-axe-mcp-server.sh"), 0o644);
+
+  assert.throws(
+    () => verifyBuild(root, built, source),
+    /scripts\/start-axe-mcp-server\.sh differs from/,
+  );
+});
+
+test("refuses a built file the tag's runtime files don't include", () => {
+  const { root, built, source } = taggedBuild();
+  write(built, { "AGENTS.md": "", "skills/b/SKILL.md": "b" });
+
+  assert.throws(
+    () => verifyBuild(root, built, source),
+    (error) =>
+      /AGENTS\.md isn't one of/.test(error.message) &&
+      /skills\/b\/SKILL\.md isn't one of/.test(error.message),
+  );
+});
+
+test("refuses a build missing one of the tag's runtime files", () => {
+  const { root, built, source } = taggedBuild();
+  rmSync(join(built, "skills/a/SKILL.md"));
+
+  assert.throws(
+    () => verifyBuild(root, built, source),
+    /skills\/a\/SKILL\.md is missing/,
+  );
+});
+
+test("refuses a symbolic link in the build", () => {
+  const { root, built, source } = taggedBuild();
+  symlinkSync("SKILL.md", join(built, "skills/a/link.md"));
+
+  assert.throws(
+    () => verifyBuild(root, built, source),
+    /skills\/a\/link\.md is a symbolic link/,
+  );
+});
+
+test("refuses a package.json other than the one the tag's gives", () => {
+  const { root, built, source } = taggedBuild();
+  write(built, {
+    "package.json": JSON.stringify(
+      pluginPackage({ name: "p", dependencies: { a: "1.0.0", c: "1.0.0" } }),
+    ),
+  });
+
+  assert.throws(
+    () => verifyBuild(root, built, source),
+    /package\.json isn't the one/,
+  );
+});
+
+test("refuses a package-lock.json integrity the tag's pnpm-lock.yaml lacks", () => {
+  const { root, built, source } = taggedBuild();
+  write(built, {
+    "package-lock.json": lock({
+      version: "1.0.0",
+      resolved: "https://registry.npmjs.org/a/-/a-1.0.0.tgz",
+      integrity: "sha512-other",
+    }),
+  });
+
+  assert.throws(
+    () => verifyBuild(root, built, source),
+    /a@1\.0\.0 has integrity sha512-other/,
+  );
+});
+
+test("refuses a package-lock.json that resolves outside the public npm registry", () => {
+  const { root, built, source } = taggedBuild();
+  write(built, {
+    "package-lock.json": lock({
+      version: "1.0.0",
+      resolved: "https://example.test/a-1.0.0.tgz",
+      integrity: "sha512-a",
+    }),
+  });
+
+  assert.throws(
+    () => verifyBuild(root, built, source),
+    /a@1\.0\.0 resolves to https:\/\/example\.test\/a-1\.0\.0\.tgz/,
+  );
+});
+
+function runCommit(cwd, ...args) {
   const scripts = mkdtempSync(join(tmpdir(), "release-script-"));
   cpSync(
     fileURLToPath(new URL("./release-branch.mjs", import.meta.url)),
     join(scripts, "release-branch.mjs"),
   );
-  const built = plugin({ "a.md": "1" });
-
-  const commit = execFileSync(
+  return execFileSync(
     process.execPath,
-    [join(scripts, "release-branch.mjs"), "commit", built, "0.5.0", SOURCE],
-    { cwd: work, encoding: "utf8" },
+    [join(scripts, "release-branch.mjs"), "commit", ...args],
+    { cwd, encoding: "utf8", stdio: "pipe" },
   ).trim();
+}
 
-  assert.deepEqual(git(work, "ls-tree", "--name-only", commit).split("\n"), [
+// The workflow commits and pushes in a job that installs no dependencies, so
+// third-party code never runs alongside the deploy key.
+test("commits without any installed dependencies", () => {
+  const { root, built, source } = taggedBuild();
+
+  const commit = runCommit(root, built, "0.5.0", source);
+
+  assert.deepEqual(git(root, "ls-tree", "--name-only", commit).split("\n"), [
     ".claude-plugin",
-    "a.md",
+    "package-lock.json",
+    "package.json",
+    "scripts",
+    "skills",
   ]);
+});
+
+test("commits nothing when the build doesn't match its tag", () => {
+  const { root, built, source } = taggedBuild();
+  write(built, { "skills/a/SKILL.md": "changed" });
+
+  assert.throws(
+    () => runCommit(root, built, "0.5.0", source),
+    (error) => /SKILL\.md differs from/.test(error.stderr),
+  );
 });
 
 test("refuses to put an older release on top of a newer one", () => {

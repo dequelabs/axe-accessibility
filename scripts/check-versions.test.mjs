@@ -54,14 +54,15 @@ function lockfiles(
     };
   }
   const packages = {};
-  for (const [name, version] of [
+  for (const [name, versions] of [
     ["axe-mcp-server", lockPackages.server],
     ["@deque/axe-auth", lockPackages.auth],
   ]) {
-    if (!version) continue;
-    packages[`${name}@${version}`] = {
-      resolution: { integrity: "sha512-x", ...(tarball && { tarball }) },
-    };
+    for (const version of [versions ?? []].flat()) {
+      packages[`${name}@${version}`] = {
+        resolution: { integrity: "sha512-x", ...(tarball && { tarball }) },
+      };
+    }
   }
   return {
     "package.json": JSON.stringify({ private: true, dependencies }),
@@ -527,6 +528,20 @@ test("fails when pnpm-lock.yaml has no package entry for a package npx runs", ()
   assert.match(
     result.stderr,
     /\(missing\)\s+pnpm-lock\.yaml\s+packages\["@deque\/axe-auth@\.\.\."\]/,
+  );
+});
+
+test("fails when pnpm-lock.yaml also locks another @deque/axe-auth version", () => {
+  const result = check({
+    "README.md": readme,
+    ...lockfiles("1.6.0", "1.6.0", {
+      lockPackages: { server: "1.6.0", auth: ["1.6.0", "1.5.0"] },
+    }),
+  });
+  assert.equal(result.status, 1);
+  assert.match(
+    result.stderr,
+    /1\.5\.0\s+pnpm-lock\.yaml\s+packages\["@deque\/axe-auth@\.\.\."\]/,
   );
 });
 
