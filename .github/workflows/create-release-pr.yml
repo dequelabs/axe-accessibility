@@ -48,9 +48,9 @@ jobs:
           if [ "$RELEASE_TYPE" = automatic ]; then
             RELEASE_TYPE=$(node scripts/release-type.mjs)
           fi
-          npm run release -- --release-as "$RELEASE_TYPE"
-          npm exec -- prettier --write CHANGELOG.md .claude-plugin
-          npm run check:versions
+          pnpm run release --release-as "$RELEASE_TYPE"
+          pnpm exec prettier --write CHANGELOG.md .claude-plugin
+          pnpm run check:versions
       - name: Commit the release
         run: |
           VERSION=$(node -p 'require("./.claude-plugin/plugin.json").version')

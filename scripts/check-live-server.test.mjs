@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -234,6 +235,7 @@ for await (const line of createInterface({ input: process.stdin })) {
 // npx is replaced by a stub, so the check launches the server through the
 // plugin's real .mcp.json and launch script and reaches this fake server.
 const stubNpx = `#!/bin/sh
+pwd -P > "$STUB_DIR/npx-cwd"
 case "$*" in
   *@deque/axe-auth@*) exit 1 ;;
 esac
@@ -292,11 +294,13 @@ function check({
       .map((line) => JSON.parse(line));
     const page = read("page");
     const serverEnv = read("server-env.json");
+    const serverCwd = read("npx-cwd")?.trim();
     return {
       ...result,
       requests,
       page: page && JSON.parse(page),
       serverEnv: serverEnv && JSON.parse(serverEnv),
+      serverCwd,
     };
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -415,6 +419,18 @@ test("starts the server through the plugin's config with the API key", () => {
     AXE_API_KEY: "key-123",
     AXE_SERVER_URL: "https://dev.test",
   });
+});
+
+// npm refuses to run inside this repository, and Claude Code starts the
+// server from the user's project, not the plugin.
+test("starts the server outside the repository", () => {
+  const result = check();
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(result.serverCwd);
+  assert.ok(
+    !`${result.serverCwd}/`.startsWith(`${realpathSync(root)}/`),
+    `server started in ${result.serverCwd}`,
+  );
 });
 
 test("fails before starting the server when AXE_API_KEY is unset", () => {

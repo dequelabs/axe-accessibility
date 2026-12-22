@@ -44,9 +44,11 @@ jobs:
         with:
           node-version-file: .nvmrc
           check-latest: true
+      # Outside the checkout, because npm refuses to run inside the repository.
       - name: Install the Chromium the pinned server supports
+        working-directory: ${{ runner.temp }}
         run: |
-          server=$(sed -n 's/.*axe-mcp-server@\([0-9.]*\).*/\1/p' scripts/start-axe-mcp-server.sh)
+          server=$(sed -n 's/.*axe-mcp-server@\([0-9.]*\).*/\1/p' "$GITHUB_WORKSPACE/scripts/start-axe-mcp-server.sh")
           playwright=$(npm view "axe-mcp-server@$server" dependencies.playwright)
           if [ -z "$server" ] || [ -z "$playwright" ]; then
             echo "::error::Could not read the pinned axe-mcp-server version or its Playwright dependency."
