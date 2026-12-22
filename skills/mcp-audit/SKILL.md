@@ -18,6 +18,7 @@ Take a page from "has violations" to "zero violations" by iterating the Axe MCP 
 Reaching the page:
 
 - **Behind a login or interaction:** pass `before` steps (`click` / `fill` / `waitFor`) to `analyze`. Put secrets only in a `fill` step's `value`, never in a selector.
+- **Content that loads on scroll:** add a `{ action: "scroll", to: "bottom" }` step to `before`, and use the same `before` on every round so the counts stay comparable.
 - **Behind environment routing or a session cookie:** pass `cookies` instead — they are set _before_ navigation, so they can influence how the first request is routed, which `before` cannot. Secrets go in a cookie's `value`, never its `name`.
 - **Auditing one component rather than a whole page:** pass `selector` to scope the scan. Confirm the selector actually exists first — a non-matching selector fails the entire scan.
 
@@ -25,7 +26,7 @@ Reaching the page:
 
 Repeat until zero violations or the round cap:
 
-1. **Analyze.** Call `analyze` with the full URL. Record the top-level `pageUrl` and the issue list from the response's **`data`** array (not `issues`). On a round that runs guided tests, `data` is `{ axe, igt }` instead — take the axe issues from `data.axe` and read guided-test issues as described below. If zero issues on round 1, report "already clean" and stop.
+1. **Analyze.** Call `analyze` with the full URL. Record the top-level `pageUrl` and the issue list from the response's **`data`** array (not `issues`). On a round that runs guided tests, `data` is `{ axe, igt }` instead — take the axe issues from `data.axe` and read guided-test issues as described below. If zero issues on round 1, report "already clean" and stop. When the response has an `axeConfigurationFilters` block with a `removedTotal`, the organization's settings removed issues from the results, so relay its `note` alongside any "clean" report.
 2. **Triage before remediating.** Keep every issue instance — do **not** collapse issues that share a rule. Remediation guidance is generated per issue and tailored to the element sent, and one rule covers wildly different situations (three `color-contrast` violations on a disabled control, a badge, and text over a hero image need three different fixes). Separate the list by flag instead:
    - `isAdvanced: true` — AI/computer-vision finding, probabilistic. **Confirm it against the actual code or UI before remediating.** A genuine false positive should be reported, not fixed.
    - `isNeedsReview: true` — needs human judgment; surface to the user rather than auto-fixing when the call is a design decision.
@@ -38,7 +39,7 @@ Repeat until zero violations or the round cap:
    - `id` = a unique string you invent per issue (e.g. `color-contrast-0`) — required, used to correlate results back
    - `pageUrl` = the analyze response's `pageUrl`
    - `rule` = issue `rule`
-   - `elementHtml` = issue `source` — **never empty**. One empty `elementHtml` fails the whole batch, and modal guided-test issues arrive with `source: ""`, so rebuild those from `selector` first.
+   - `elementHtml` = issue `source` — **never empty**. One empty `elementHtml` fails the whole batch, and the modal test's own issues arrive with `source: ""`, so rebuild those from `selector` first.
    - `remediation` = issue `summary` + `description` + `helpText` (guided-test issues: `summary` + `help` + `aiReasoning` when non-null)
 
    Do **not** pass the issue's own `remediation` field — it is an object of raw axe check data, not the string this parameter expects.
@@ -62,6 +63,8 @@ analyze({ url, igtTools: ["modal"], modalTriggerSelector: "<selector the user ga
 ```
 
 For `modal`, use a trigger or modal selector the user named — ask if they did not. Without a trigger, dismissal and focus restoration go untested (`terminatedReason: "dismissibility-unavailable"`).
+
+The page scan runs before the dialog opens, so it misses the dialog's content. When the user wants the dialog itself audited, add `scanOpenDialog: true`. Its issues arrive in `data.igt.modal.openDialog.issues`, shaped like `data.axe` issues; batch them with the rest. If `openDialog.status` is `"not_run"`, report the dialog's content as not scanned, with the `reason`.
 
 Read the results in this order:
 

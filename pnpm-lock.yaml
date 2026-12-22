@@ -9,11 +9,11 @@ importers:
   .:
     dependencies:
       '@deque/axe-auth':
-        specifier: 1.10.0
-        version: 1.10.0
+        specifier: 1.11.0
+        version: 1.11.0
       axe-mcp-server:
-        specifier: 1.10.0
-        version: 1.10.0(@deque/axe-auth@1.10.0)
+        specifier: 1.11.0
+        version: 1.11.0(@deque/axe-auth@1.11.0)
     devDependencies:
       '@anthropic-ai/claude-code':
         specifier: 2.1.339
@@ -370,8 +370,8 @@ packages:
     resolution: {integrity: sha512-TkeLcaSUnmphauoeGNi1LfsMq+cq4OEfDWiQ2fRfq7PBMYKLks01qiTsl/cgi9M3nAuGc018Lu8b8OXrOEwsAA==}
     engines: {node: '>=22.18.0'}
 
-  '@deque/axe-auth@1.10.0':
-    resolution: {integrity: sha512-UYXPMl1aj5klJtqTm8azQNpr++a9IT4biwIdKguP1ceTlgk89Z6UuQGDJms3S4LZR2OFTLGFvPcC/1VARFPZyQ==}
+  '@deque/axe-auth@1.11.0':
+    resolution: {integrity: sha512-mk4EcikSrbUmRuBUykjf/nKiTSddycwRutZ0LMBUzPtbRdzXkhyFD12g95SaA7Is1NfQl+TwAchCmN9wQq2L9w==}
     engines: {node: '>=22.13.0'}
     hasBin: true
 
@@ -624,14 +624,14 @@ packages:
   array-timsort@1.0.3:
     resolution: {integrity: sha512-/+3GRL7dDAGEfM6TseQk/U+mi18TU2Ms9I3UlLdUMhz2hbvGNTKdj9xniwXfUqgYhHxRx0+8UnKkvlNwVU+cWQ==}
 
-  axe-mcp-server@1.10.0:
-    resolution: {integrity: sha512-ynQyVE7/7zFckP75hb9skKX6GqSiO57eJrc+HyC0h1kSoqSv7ucPjp9SZu6ZCu7VpUeTgcTRP4vKPwI9+Fr9+A==}
+  axe-mcp-server@1.11.0:
+    resolution: {integrity: sha512-hLStHAZIWWQW3zUx5+MVlwPQwyvpQtYLo0KqkpnYFFyh1GplsJqXi/SMcYZgVJmJqM5tAAjsp3LJPyf7SMLYvg==}
     engines: {node: '>=22.19.0'}
     hasBin: true
     peerDependencies:
       '@deque/axe-appium3-uiautomator2-server': ^1.7.0 || ^2.0.0
       '@deque/axe-appium3-webdriveragent-assets': ^1.7.0 || ^2.0.0
-      '@deque/axe-auth': ^1.10.0
+      '@deque/axe-auth': ^1.11.0
     peerDependenciesMeta:
       '@deque/axe-appium3-uiautomator2-server':
         optional: true
@@ -1335,13 +1335,13 @@ packages:
     resolution: {integrity: sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==}
     engines: {node: '>=12'}
 
-  playwright-core@1.65.0:
-    resolution: {integrity: sha512-vNSKgH6YqtN7cdT/L334zo0a+YwkrpicyrHJlWWPIm/Q+Nn2SWInil01oT0mbu96U4GgoRtCYQD9CzJQgju+lA==}
+  playwright-core@1.65.2:
+    resolution: {integrity: sha512-aHu9F46Mx5ha9iiB+VLZMUUtex3PBw4am9MHptc0IXaJhz++6YXsH96eEyThwCwMkIUiB8TdZcwXqnb3xKDzmA==}
     engines: {node: '>=20'}
     hasBin: true
 
-  playwright@1.65.0:
-    resolution: {integrity: sha512-F3AMWcR44qMBt4kq+6Kb6mX7bjGXshktKFOPULd7reED6ZJWevjbNRqysP7q+AATE9kdPEZBibex1BYsvpVoeA==}
+  playwright@1.65.2:
+    resolution: {integrity: sha512-Bfg9lfUnqknFzjWrvz2GMckl656TWYwDHiR+T8MQK1V+Sp1D+ODuxpcsnMQ31BYH+LBiKs6kXRMInesqO8F41w==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -1815,7 +1815,7 @@ snapshots:
 
   '@cspell/url@10.7.0': {}
 
-  '@deque/axe-auth@1.10.0':
+  '@deque/axe-auth@1.11.0':
     dependencies:
       '@napi-rs/keyring': 2.1.2
       cross-spawn: 7.1.2
@@ -2025,11 +2025,11 @@ snapshots:
 
   array-timsort@1.0.3: {}
 
-  axe-mcp-server@1.10.0(@deque/axe-auth@1.10.0):
+  axe-mcp-server@1.11.0(@deque/axe-auth@1.11.0):
     dependencies:
-      playwright: 1.65.0
+      playwright: 1.65.2
     optionalDependencies:
-      '@deque/axe-auth': 1.10.0
+      '@deque/axe-auth': 1.11.0
 
   balanced-match@1.0.2: {}
 
@@ -2980,11 +2980,11 @@ snapshots:
 
   picomatch@4.0.7: {}
 
-  playwright-core@1.65.0: {}
+  playwright-core@1.65.2: {}
 
-  playwright@1.65.0:
+  playwright@1.65.2:
     dependencies:
-      playwright-core: 1.65.0
+      playwright-core: 1.65.2
 
   prelude-ls@1.2.1: {}
 

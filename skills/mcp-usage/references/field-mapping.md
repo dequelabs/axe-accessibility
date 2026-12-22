@@ -1,6 +1,6 @@
 # Tool output -> remediate field mapping
 
-All shapes below are the wire format of Axe MCP Server 1.10.0, the release this guidance was written against. The bundled config and the documented Docker image pin exactly that version; a hand-written config may run a different one. The server generates its own tool descriptions and schemas at runtime, so those are authoritative if they ever disagree with this file — check `serverInfo.version` from `initialize` to see what is running.
+All shapes below are the wire format of Axe MCP Server 1.11.0, the release this guidance was written against. The bundled config and the documented Docker image pin exactly that version; a hand-written config may run a different one. The server generates its own tool descriptions and schemas at runtime, so those are authoritative if they ever disagree with this file — check `serverInfo.version` from `initialize` to see what is running.
 
 ## `analyze` response
 
@@ -41,7 +41,7 @@ Every issue carries all of these fields:
 
 ### Org settings can remove issues before you see them
 
-The server applies the organization's scan settings to the issue list before returning it, so a clean result is not always a clean page. Four settings drop whole issues:
+The server applies the organization's Axe Configuration settings to the issue list before returning it, so a clean result is not always a clean page. Four settings drop whole issues:
 
 | Setting                | Effect when restrictive                                                                 |
 | ---------------------- | --------------------------------------------------------------------------------------- |
@@ -50,7 +50,26 @@ The server applies the organization's scan settings to the issue list before ret
 | advanced rules         | `isAdvanced` issues are dropped when disabled                                           |
 | needs review           | `isNeedsReview` issues are dropped when disabled                                        |
 
-This filter runs on **guided-test issues too**, not just axe issues — so an empty `issues` array from a guided test can mean the org filtered the findings out rather than that the test found nothing. The filtering is invisible in the response: there is no count of what was removed. When a result looks surprisingly clean, say that org settings may be narrowing it rather than asserting the page passes.
+This filter runs on **guided-test issues too**, not just axe issues — so an empty `issues` array from a guided test can mean the org filtered the findings out rather than that the test found nothing. When these settings were applied, the response reports it in a top-level `axeConfigurationFilters` block:
+
+```
+"axeConfigurationFilters": {
+  "needsReview": { "value": "disabled", "source": "org_default", "removed": 4 },
+  "bestPractices": { "value": "enabled", "source": "org_fixed" },
+  "accessibilityStandard": { "value": "wcag21aa", "source": "org_default", "removed": 2 },
+  "removedTotal": 6,
+  "note": "6 issues were removed by the organization's Axe Configuration settings: ..."
+}
+```
+
+- `source` is `org_fixed` when the organization fixed the setting, otherwise `org_default`. These are not the `advancedRules` block's `source` values.
+- `removed` appears only on a setting that removed something, and `removedTotal` and `note` only when anything was removed. An issue that more than one setting would remove is counted once, so the `removed` counts add up to `removedTotal`.
+- With `igtTools`, the counts combine axe and guided-test issues.
+- A `needsReview` value of `excluded` keeps needs-review issues in the results, so it never has a `removed` count.
+- Advanced Rules filtering is not counted here; read the `advancedRules` block for that.
+- The block is absent when organization settings were not applied to the scan.
+
+When `removedTotal` is present, relay `note` rather than asserting the page passes. An organization admin controls these settings in Axe Configuration, and no `analyze` parameter overrides them.
 
 ## Guided tests: `analyze` with `igtTools`
 
@@ -116,9 +135,37 @@ Phased selection adds three more statuses on `interactive-elements` only — see
 
 A `modal` run without `modalTriggerSelector` **always** ends with `dismissibility-unavailable`. That is expected, not a failure — but it means an empty `issues` list says nothing about dismissal or focus restoration. Report it as a structural check only.
 
-If the organization has AI-Powered Features disabled in Axe Configuration, every requested tool comes back as `status: "error"` explaining that automated guided tests require AI, and the same explanation appears in the response's `messages`.
+A `keyboard` run on a page with more tab stops than it can test in time comes back as `status: "error"`, not as a `terminatedReason`. Its `error` gives the two ways forward: pass `selector` to test a smaller part of the page, or raise the server's `IGT_TIMEOUT_MS`. Prefer `selector`.
+
+If AI-Powered Features is off, every requested tool comes back as `status: "error"` explaining that automated guided tests require AI, and the same explanation appears in the response's `messages`. It says whether the organization turned AI off in Axe Configuration or the setting is off in the user's own Axe DevTools Extension; relay it as written, because the fix differs.
 
 A `modal` result that carries `modalIdentifiedByFallback: true` means the test could not recognize a modal and assessed the `modalSelector` element instead. That element may not be a modal, so an empty `issues` list from that run is weaker evidence. When the field is absent, report the run normally.
+
+### The open-dialog scan (`modal` only)
+
+With `scanOpenDialog: true`, the `modal` entry also carries `openDialog`, an axe scan of the dialog taken while the test had it open:
+
+```
+"modal": {
+  "status": "complete", "issues": [...], "igtElements": [...],
+  "openDialog": { "status": "complete", "issues": [ ...analyze issues ] }
+}
+```
+
+- `openDialog.issues` have the **`analyze` issue shape**, not the guided-test one, with a real `source`. Map them to `remediate` like `data.axe` issues. They are not repeated in `data.axe` or in the modal entry's own `issues`, so count them separately.
+- `fromFallbackElement: true` means the scan covered the `modalSelector` element, which may not be a dialog.
+- The scan covers only the dialog, whatever `selector` scopes.
+
+`"status": "not_run"` carries a `reason` instead of `issues`. None of them means the dialog is clean:
+
+| `reason`                | Meaning                                                                                                                                                                                        |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dialog-not-identified` | The guided test ended before it identified a dialog.                                                                                                                                           |
+| `scan-unavailable`      | The dialog was identified, but no scan of it came back.                                                                                                                                        |
+| `scan-failed`           | The scan errored. The modal test's own findings still stand.                                                                                                                                   |
+| `covered-by-page-scan`  | There was no trigger and `before` steps ran before an unscoped page scan, so a dialog they opened is already covered by `data.axe`. A dialog that opened only after that scan was not scanned. |
+
+If the `modal` entry is `"error"`, or `data.igt` is an upgrade prompt, the open-dialog scan did not run either.
 
 ### Shape of a guided-test issue
 
@@ -143,7 +190,7 @@ All three tools emit the same issue shape. **It differs from `analyze` issues �
 
   So a `null` `aiReasoning` means "no explanation came back", never "the AI had no concerns". Do not report its absence as evidence the element is fine, and do not retry the scan to try to obtain it.
 
-> **Empty `source` breaks the whole batch.** `modal` issues come back with `source: ""`. `remediate` rejects the **entire call** — not just that entry — if any `elementHtml` is empty (`issues[N].element_html must be a non-empty string`). Before batching, for every issue whose `source` is empty, find the element at its `selector` in the source code (or the rendered DOM) and send that element's real HTML as `elementHtml`. For a modal, send the dialog container with its contents. If you cannot find it, leave that issue out of the batch and report it separately. Never send `""`.
+> **Empty `source` breaks the whole batch.** The `modal` test's own issues come back with `source: ""`. `remediate` rejects the **entire call** — not just that entry — if any `elementHtml` is empty (`issues[N].element_html must be a non-empty string`). Before batching, for every issue whose `source` is empty, find the element at its `selector` in the source code (or the rendered DOM) and send that element's real HTML as `elementHtml`. For a modal, send the dialog container with its contents. If you cannot find it, leave that issue out of the batch and report it separately. Never send `""`.
 
 `igtElements` entries are small objects — `vnodeId`, `selector`, `tagName`, and, when known, `role`, `accessibleName`, `states`, `analysisFailed`. They help answer tab-order and inventory questions. Ignore them otherwise.
 
@@ -205,7 +252,11 @@ Correlate by `id`, not by position. Check `status` on every entry — batches ca
 
 On a free-tier account, `remediate` returns an upgrade prompt **instead of the array**: `{ "data": { "upgradeRequired": true, "tool": "remediate", "reason": "enterprise-feature", "message": "...", "upgradeUrl": "..." } }`. Check `data.upgradeRequired === true` before iterating, and relay `data.message` to the user.
 
-When the organization is out of AI credits or has AI-Powered Features disabled, `remediate` returns the array, but **every** entry is `status: "error"` with the same `error.code` (`insufficient_tokens` or `ai_disabled`), and a top-level `messages` array explains why. Relay that message once rather than per issue, and do not retry the batch. `code_fix` is a suggested snippet derived only from the `elementHtml` you sent; adapt it to the real component rather than pasting it.
+When the organization is out of AI credits or AI-Powered Features is off, `remediate` returns the array, but **every** entry is `status: "error"` with the same `error.code` (`insufficient_tokens` or `ai_disabled`), and a top-level `messages` array explains why. Relay that message once rather than per issue, and do not retry the batch.
+
+An entry whose `error.code` is `unsupported_rule` means `remediate` has no guidance for that rule ID yet. The rest of the batch is unaffected. Report the issue, and do not resend it under a different rule ID.
+
+`code_fix` is a suggested snippet derived only from the `elementHtml` you sent; adapt it to the real component rather than pasting it.
 
 ## Worked example
 
