@@ -1,0 +1,8 @@
+{
+  "name": "axe-accessibility",
+  "private": true,
+  "dependencies": {
+    "@deque/axe-auth": "1.10.0",
+    "axe-mcp-server": "1.10.0"
+  }
+}

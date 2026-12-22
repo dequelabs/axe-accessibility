@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "axe-accessibility",
+  "displayName": "Axe Accessibility",
+  "version": "0.4.1",
+  "description": "Deque's accessibility toolkit for coding agents. Get accessible UI effortlessly - your agent builds, tests, and remediates accessibility in the loop, so it's never a separate, manual chore. Currently powers the Axe MCP Server scan -> remediate -> verify workflow, plus on-request guided tests for keyboard access, interactive elements, and modal dialogs; expanding over time.",
+  "icon": "./assets/icon.svg",
+  "author": {
+    "name": "Deque Systems",
+    "email": "helpdesk@deque.com",
+    "url": "https://www.deque.com"
+  },
+  "homepage": "https://docs.deque.com/devtools-server/4.0.0/en/axe-mcp-server",
+  "repository": "https://github.com/dequelabs/axe-accessibility",
+  "license": "MIT",
+  "keywords": [
+    "accessibility",
+    "a11y",
+    "axe",
+    "deque",
+    "wcag",
+    "mcp",
+    "remediation"
+  ],
+  "userConfig": {
+    "api_key": {
+      "type": "string",
+      "title": "Axe API key",
+      "description": "Axe MCP Server API key from the Axe Account Portal (API Keys -> product \"Axe MCP Server\"). Leave blank if you sign in with OAuth (npx -y @deque/axe-auth@1.10.0 login).",
+      "sensitive": true,
+      "required": false
+    }
+  }
+}
