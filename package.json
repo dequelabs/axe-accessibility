@@ -4,6 +4,12 @@
   "repository": "github:dequelabs/axe-accessibility",
   "type": "commonjs",
   "packageManager": "pnpm@10.33.0",
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm",
+      "onFail": "error"
+    }
+  },
   "engines": {
     "node": ">=24"
   },
@@ -17,6 +23,7 @@
     "check:links": "linkinator \"**/*.md\"",
     "check:workflow-timeouts": "node scripts/check-workflow-timeouts.mjs",
     "check:versions": "node scripts/check-versions.mjs",
+    "check:release-branch": "node scripts/release-branch.mjs check",
     "test": "node --test",
     "release": "commit-and-tag-version",
     "fmt": "prettier --write .",
@@ -24,18 +31,22 @@
     "pre-commit": "lint-staged && pnpm run check:versions --staged"
   },
   "devDependencies": {
-    "@anthropic-ai/claude-code": "2.1.329",
+    "@anthropic-ai/claude-code": "2.1.339",
     "@eslint/js": "^10.0.1",
-    "@eslint/json": "^2.1.1",
+    "@eslint/json": "^2.1.2",
     "@eslint/markdown": "^9.0.0",
-    "commit-and-tag-version": "^13.3.0",
-    "cspell": "^10.5.2",
-    "eslint": "^10.15.0",
-    "globals": "^17.14.0",
+    "commit-and-tag-version": "^13.6.0",
+    "cspell": "^10.7.0",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0",
     "husky": "^9.1.7",
     "linkinator": "^8.1.0",
-    "lint-staged": "^17.6.1",
-    "prettier": "^3.10.1",
+    "lint-staged": "^17.7.0",
+    "prettier": "^3.10.2",
     "yaml": "^2.9.1"
+  },
+  "dependencies": {
+    "@deque/axe-auth": "1.10.0",
+    "axe-mcp-server": "1.10.0"
   }
 }

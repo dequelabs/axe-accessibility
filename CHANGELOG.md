@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.4.1](https://github.com/dequelabs/axe-accessibility/compare/v0.4.0...v0.4.1) (2026-12-22)
+
+### Bug Fixes
+
+- Lock the packages the launch script runs with npx ([#65](https://github.com/dequelabs/axe-accessibility/issues/65)) ([7b5c008](https://github.com/dequelabs/axe-accessibility/commit/7b5c00825b4a1931d0c4da637190a28f5cbd5820))
+- Publish the plugin to the directory from a built release branch ([#77](https://github.com/dequelabs/axe-accessibility/issues/77)) ([16c45d5](https://github.com/dequelabs/axe-accessibility/commit/16c45d5fa9e9d2a49023cfec1eb770a9a405018a)), closes [#76](https://github.com/dequelabs/axe-accessibility/issues/76) [#73](https://github.com/dequelabs/axe-accessibility/issues/73)
+- Use npm so the plugin directory accepts the lockfile ([#71](https://github.com/dequelabs/axe-accessibility/issues/71)) ([3641988](https://github.com/dequelabs/axe-accessibility/commit/364198849706e16d9bb2dd49ca2ff6fb922336c5)), references [#65](https://github.com/dequelabs/axe-accessibility/issues/65) [#70](https://github.com/dequelabs/axe-accessibility/issues/70)
+
 ## [0.4.0](https://github.com/dequelabs/axe-accessibility/compare/v0.3.2...v0.4.0) (2026-12-03)
 
 ### Features

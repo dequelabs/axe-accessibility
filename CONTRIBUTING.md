@@ -13,24 +13,25 @@ This repo is owned by Deque's MCP team. Before changing anything, read [AGENTS.m
 
 `pnpm check` runs every check and the tests that CI runs, except the PR title and Release PR checks. Each also runs on its own:
 
-| Command                            | Checks                                                                                   |
-| ---------------------------------- | ---------------------------------------------------------------------------------------- |
-| `pnpm run check:format`            | Formatting (Prettier). `pnpm fmt` fixes it.                                              |
-| `pnpm run check:lint`              | Lint for JavaScript, JSON, and Markdown (ESLint)                                         |
-| `pnpm run check:spelling`          | Spelling (cspell). Add real words to [`project-words.txt`](project-words.txt).           |
-| `pnpm run check:shell`             | Shell scripts (ShellCheck, installed locally)                                            |
-| `pnpm run check:manifests`         | `claude plugin validate --strict` on both manifests in `.claude-plugin/`                 |
-| `pnpm run check:links`             | Links in Markdown files, local and external (linkinator). Needs network access.          |
-| `pnpm run check:workflow-timeouts` | Every GitHub Actions job sets `timeout-minutes`                                          |
-| `pnpm run check:versions`          | Every current pin of a version agrees (see [Pinned versions](AGENTS.md#pinned-versions)) |
-| `pnpm test`                        | Tests for the repo's own scripts                                                         |
+| Command                            | Checks                                                                                            |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `pnpm run check:format`            | Formatting (Prettier). `pnpm fmt` fixes it.                                                       |
+| `pnpm run check:lint`              | Lint for JavaScript, JSON, and Markdown (ESLint)                                                  |
+| `pnpm run check:spelling`          | Spelling (cspell). Add real words to [`project-words.txt`](project-words.txt).                    |
+| `pnpm run check:shell`             | Shell scripts (ShellCheck, installed locally)                                                     |
+| `pnpm run check:manifests`         | `claude plugin validate --strict` on both manifests in `.claude-plugin/`                          |
+| `pnpm run check:links`             | Links in Markdown files, local and external (linkinator). Needs network access.                   |
+| `pnpm run check:workflow-timeouts` | Every GitHub Actions job sets `timeout-minutes`                                                   |
+| `pnpm run check:versions`          | Every current pin of a version agrees (see [Pinned versions](AGENTS.md#pinned-versions))          |
+| `pnpm run check:release-branch`    | Builds the plugin directory's `release` branch contents and validates them. Needs network access. |
+| `pnpm test`                        | Tests for the repo's own scripts                                                                  |
 
 ## Conventions
 
 Each convention links the file that enforces or shows it, where one exists:
 
 - **Pre-commit hook.** [`.husky/pre-commit`](.husky/pre-commit) runs [`lint-staged.config.js`](lint-staged.config.js), which formats, lints, and spell-checks staged files and runs the version check.
-- **Branches.** Branch from `develop` and open PRs against it; it is the default branch. Only release PRs merge into `main`, which is what the plugin directory serves. [RELEASING.md](RELEASING.md) covers how releases move from `develop` to `main`.
+- **Branches.** Branch from `develop` and open PRs against it; it is the default branch. Only release PRs merge into `main`, from which the plugin directory's `release` branch is built. [RELEASING.md](RELEASING.md) covers how releases move from `develop` to `main`.
 - **CI.** [`.github/workflows/checks.yml`](.github/workflows/checks.yml) runs the same checks as `pnpm check` on every PR.
 - **Workflow timeouts.** Every job in `.github/workflows/` sets `timeout-minutes`, enforced by [`scripts/check-workflow-timeouts.mjs`](scripts/check-workflow-timeouts.mjs).
 - **PR titles.** Conventional Commits, enforced by [`.github/workflows/semantic-pr-title.yml`](.github/workflows/semantic-pr-title.yml). Capitalize the first word after the prefix (`fix: Use the pinned Playwright version`); CI doesn't check that part.

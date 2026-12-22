@@ -5,6 +5,7 @@ deque
 dequelabs
 dequesystems
 dismissibility
+EBADDEVENGINES
 esac
 evenodd
 flexbox
@@ -12,7 +13,9 @@ focusability
 frontmatter
 Hotfixes
 infocus
+isexe
 linkinator
+lockfiles
 ludeeus
 nvmrc
 pkce
@@ -24,6 +27,7 @@ shellcheck
 unanalyzed
 unentitled
 unsets
+userconfig
 versionrc
 vnode
 wcag

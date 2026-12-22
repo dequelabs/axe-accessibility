@@ -58,7 +58,7 @@ Every package the plugin launches with `npx`, and the Docker image it documents,
 
 Where the guidance and the server ever diverge, the server wins and the agent still gets it right: the Axe MCP Server builds its tool descriptions and input schemas at startup, so the live description of `analyze` always carries the current parameters and response shape. The skills tell agents to treat that as authoritative. `serverInfo.version` in the MCP `initialize` response reports what is actually running.
 
-**Updating for a new server release** (maintainers): users get a new server only through a plugin release. See [Pinned versions](AGENTS.md#pinned-versions) for the steps; users get the change with the next [release](RELEASING.md).
+**Updating for a new server release** (maintainers): users get a new server only through a plugin release. See [Pinned versions](https://github.com/dequelabs/axe-accessibility/blob/develop/AGENTS.md#pinned-versions) for the steps; users get the change with the next [release](https://github.com/dequelabs/axe-accessibility/blob/develop/RELEASING.md).
 
 Run `/axe-accessibility:mcp-setup` to configure either one, for any supported client. Full snippets for all four distribution × auth combinations are in `skills/mcp-setup/references/client-configs.md`.
 
@@ -69,6 +69,8 @@ Run locally for development:
 ```
 claude --plugin-dir /path/to/axe-accessibility
 ```
+
+Run it from another project, not from this checkout: the server starts with npx, and npm refuses to run inside this repository.
 
 Install from the Deque-hosted marketplace (this repo doubles as one):
 
@@ -81,11 +83,11 @@ The plugin is also listed in the [Claude plugin directory](https://claude.com/pl
 
 ## Development
 
-Setup, checks, and conventions are in [CONTRIBUTING.md](CONTRIBUTING.md).
+Setup, checks, and conventions are in [CONTRIBUTING.md](https://github.com/dequelabs/axe-accessibility/blob/develop/CONTRIBUTING.md).
 
 ## Publishing
 
-Two distribution paths, not mutually exclusive. Each receives releases differently; [RELEASING.md](RELEASING.md) covers how to cut one:
+Two distribution paths, not mutually exclusive. Each receives releases differently; [RELEASING.md](https://github.com/dequelabs/axe-accessibility/blob/develop/RELEASING.md) covers how to cut one:
 
 1. **Self-hosted marketplace** — this repo doubles as one. `/plugin marketplace add dequelabs/axe-accessibility` reads `.claude-plugin/marketplace.json` from the default branch, `develop`, and its entry installs the plugin from the latest release's tag, never from a branch. Changes to the entry's own metadata, such as its description, still reach users from `develop` directly. A release reaches the marketplace when the sync PR that merges `main` back into `develop` merges. Existing installs move to a new release when the user runs `claude plugin update axe-accessibility@deque`, or on their own if the user turned on auto-update for the `deque` marketplace; Claude Code replaces an install only when the version changes.
 2. **[Claude plugin directory](https://claude.com/plugins)** — submissions need a **public** GitHub repo and a passing validate:
@@ -97,7 +99,7 @@ Two distribution paths, not mutually exclusive. Each receives releases different
 
    Submissions are made from [claude.ai](https://claude.ai/admin-settings/directory/submissions/plugins/new) or [Console](https://platform.claude.com/plugins/submit). Status and feedback appear on the [Directory page](https://claude.ai/admin-settings/directory/submissions) in organization settings.
 
-   The listing tracks `main`, which changes only when a release PR merges, so the directory sees only released versions. The tracked branch is set in the directory's submission settings, not in this repo. A new commit on `main` reaches directory users once it passes the directory's checks.
+   The listing tracks the `release` branch, set in the directory's submission settings. The **Release branch** workflow adds a commit to it for each release tagged on `main`, holding only the files the plugin uses at runtime and a `package-lock.json` for the packages its launch script runs, so the directory sees only released versions and installs skip the repository's development tooling. A new commit on `release` reaches directory users once it passes the directory's checks.
 
    The [Connectors Directory](https://claude.com/docs/connectors/directory) is separate and lists remote MCP servers only. The Axe MCP Server runs locally, so the plugin directory is the route for this plugin. See the [review criteria](https://claude.com/docs/connectors/building/review-criteria).
 

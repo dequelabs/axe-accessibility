@@ -104,3 +104,12 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/deps
       - run: pnpm test
+  release-branch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/deps
+      - run: pnpm run check:release-branch

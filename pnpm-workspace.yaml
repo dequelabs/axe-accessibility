@@ -4,3 +4,8 @@ onlyBuiltDependencies:
 # 10020 minutes ≈ 6d23h — new installs reject packages published less than
 # ~7 days ago (supply-chain protection), matching axe-mcp-server.
 minimumReleaseAge: 10020
+# Deque publishes these, and the plugin pins each new release as soon as it ships
+# (see "Pinned versions" in AGENTS.md).
+minimumReleaseAgeExclude:
+  - axe-mcp-server
+  - "@deque/axe-auth"
