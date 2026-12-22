@@ -156,7 +156,7 @@ With `scanOpenDialog: true`, the `modal` entry also carries `openDialog`, an axe
 - `fromFallbackElement: true` means the scan covered the `modalSelector` element, which may not be a dialog.
 - The scan covers only the dialog, whatever `selector` scopes.
 
-`"status": "not_run"` carries a `reason` instead of `issues`. None of them means the dialog is clean:
+`"status": "not_run"` carries a `reason` instead of `issues`. None of them on its own means the dialog is clean:
 
 | `reason`                | Meaning                                                                                                                                                                                        |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
