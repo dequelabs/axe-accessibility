@@ -6,7 +6,7 @@ All shapes below are the wire format of Axe MCP Server 1.11.0, the release this 
 
 ```
 {
-  "data": [ ...issues ],          // NOTE: issues live under `data`, not `issues`. With `igtTools`, `data` is `{ axe, igt }` — see "Guided tests" below
+  "data": [ ...issues ],          // NOTE: issues live under `data`, not `issues`. With `igtTools`, `data` is `{ axe, igt }` — see "IGTs" below
   "pageUrl": "https://example.com",
   "advancedRules": { "value": "balanced", "source": "org_default" }
 }
@@ -50,7 +50,7 @@ The server applies the organization's Axe Configuration settings to the issue li
 | advanced rules         | `isAdvanced` issues are dropped when disabled                                           |
 | needs review           | `isNeedsReview` issues are dropped when disabled                                        |
 
-This filter runs on **guided-test issues too**, not just axe issues — so an empty `issues` array from a guided test can mean the org filtered the findings out rather than that the test found nothing. When these settings were applied, the response reports it in a top-level `axeConfigurationFilters` block:
+This filter runs on **Intelligent Guided Test (IGT) issues too**, not just axe issues — so an empty `issues` array from an IGT can mean the org filtered the findings out rather than that the test found nothing. When these settings were applied, the response reports it in a top-level `axeConfigurationFilters` block:
 
 ```
 "axeConfigurationFilters": {
@@ -64,16 +64,16 @@ This filter runs on **guided-test issues too**, not just axe issues — so an em
 
 - `source` is `org_fixed` when the organization fixed the setting, otherwise `org_default`. These are not the `advancedRules` block's `source` values.
 - `removed` appears only on a setting that removed something, and `removedTotal` and `note` only when anything was removed. An issue that more than one setting would remove is counted once, so the `removed` counts add up to `removedTotal`.
-- With `igtTools`, the counts combine axe and guided-test issues.
+- With `igtTools`, the counts combine axe and IGT issues.
 - A `needsReview` value of `excluded` keeps needs-review issues in the results, so it never has a `removed` count.
 - Advanced Rules filtering is not counted here; read the `advancedRules` block for that.
 - The block is absent when organization settings were not applied to the scan.
 
 When `removedTotal` is present, relay `note` rather than asserting the page passes. An organization admin controls these settings in Axe Configuration, and no `analyze` parameter overrides them.
 
-## Guided tests: `analyze` with `igtTools`
+## IGTs: `analyze` with `igtTools`
 
-Guided tests (Intelligent Guided Tests, IGT) run through **`analyze`**, not a separate tool. The standalone `igt` tool is deprecated — do not call it.
+IGTs run through **`analyze`**, not a separate tool. The standalone `igt` tool is deprecated — do not call it.
 
 ```
 analyze({ url, igtTools: ["keyboard", "interactive-elements", "modal"] })
@@ -106,7 +106,7 @@ On a free-tier account, `data.igt` is **not** keyed by tool. It is a single upgr
 "igt": { "upgradeRequired": true, "tool": "igt", "reason": "enterprise-feature", "message": "...", "upgradeUrl": "https://axe.deque.com" }
 ```
 
-Test `data.igt.upgradeRequired === true` **before** reading any tool key. When it is set, relay `data.igt.message` to the user and do not report guided-test results — there are none. `data.axe` is unaffected and should be processed normally.
+Test `data.igt.upgradeRequired === true` **before** reading any tool key. When it is set, relay `data.igt.message` to the user and do not report IGT results — there are none. `data.axe` is unaffected and should be processed normally.
 
 ### Then read each tool's entry independently
 
@@ -137,7 +137,7 @@ A `modal` run without `modalTriggerSelector` **always** ends with `dismissibilit
 
 A `keyboard` run on a page with more tab stops than it can test in time comes back as `status: "error"`, not as a `terminatedReason`. Its `error` gives the two ways forward: pass `selector` to test a smaller part of the page, or raise the server's `IGT_TIMEOUT_MS`. Prefer `selector`.
 
-If AI-Powered Features is off, every requested tool comes back as `status: "error"` explaining that automated guided tests require AI, and the same explanation appears in the response's `messages`. It says whether the organization turned AI off in Axe Configuration or the setting is off in the user's own Axe DevTools Extension; relay it as written, because the fix differs.
+If AI-Powered Features is off, every requested tool comes back as `status: "error"` explaining that automated IGTs require AI, and the same explanation appears in the response's `messages`. It says whether the organization turned AI off in Axe Configuration or the setting is off in the user's own Axe DevTools Extension; relay it as written, because the fix differs.
 
 A `modal` result that carries `modalIdentifiedByFallback: true` means the test could not recognize a modal and assessed the `modalSelector` element instead. That element may not be a modal, so an empty `issues` list from that run is weaker evidence. When the field is absent, report the run normally.
 
@@ -152,7 +152,7 @@ With `scanOpenDialog: true`, the `modal` entry also carries `openDialog`, an axe
 }
 ```
 
-- `openDialog.issues` have the **`analyze` issue shape**, not the guided-test one, with a real `source`. Map them to `remediate` like `data.axe` issues. They are not repeated in `data.axe` or in the modal entry's own `issues`, so count them separately.
+- `openDialog.issues` have the **`analyze` issue shape**, not the IGT one, with a real `source`. Map them to `remediate` like `data.axe` issues. They are not repeated in `data.axe` or in the modal entry's own `issues`, so count them separately.
 - `fromFallbackElement: true` means the scan covered the `modalSelector` element, which may not be a dialog.
 - The scan covers only the dialog, whatever `selector` scopes.
 
@@ -160,14 +160,14 @@ With `scanOpenDialog: true`, the `modal` entry also carries `openDialog`, an axe
 
 | `reason`                | Meaning                                                                                                                                                                                        |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `dialog-not-identified` | The guided test ended before it identified a dialog.                                                                                                                                           |
+| `dialog-not-identified` | The IGT ended before it identified a dialog.                                                                                                                                                   |
 | `scan-unavailable`      | The dialog was identified, but no scan of it came back.                                                                                                                                        |
 | `scan-failed`           | The scan errored. The modal test's own findings still stand.                                                                                                                                   |
 | `covered-by-page-scan`  | There was no trigger and `before` steps ran before an unscoped page scan, so a dialog they opened is already covered by `data.axe`. A dialog that opened only after that scan was not scanned. |
 
 If the `modal` entry is `"error"`, or `data.igt` is an upgrade prompt, the open-dialog scan did not run either.
 
-### Shape of a guided-test issue
+### Shape of an IGT issue
 
 All three tools emit the same issue shape. **It differs from `analyze` issues — fewer fields, and no `description`/`helpText`:**
 
@@ -180,12 +180,12 @@ All three tools emit the same issue shape. **It differs from `analyze` issues �
 - `source` — the element's HTML. Maps to `elementHtml`. **Can be an empty string — see the warning below.**
 - `selector` — array, as with `analyze`.
 - `impact` — same scale.
-- `manifestGuide` — which guided test produced it: `"keyboard"`, `"interactive-elements"`, or **`"aria-modal"`** for the modal tool (not `"modal"`).
+- `manifestGuide` — which IGT produced it: `"keyboard"`, `"interactive-elements"`, or **`"aria-modal"`** for the modal tool (not `"modal"`).
 - `aiReasoning` — AI explanation of why this is a problem, or `null`. Often the most useful text for `remediate`; fold it in when non-null. It may openly reason about DOM it cannot fully resolve — treat it as a lead to confirm, not fact.
 
   **Expect it to be `null` often, and never read anything into its absence.** Two independent reasons it goes missing:
 
-  1. **Only the AI-judged rules populate it** — `keyboard-inaccessible`, `keyboard-trap`, and `aria-role-missing` from `keyboard`; `aria-name-missing-incorrect`, `aria-role-missing`, and `aria-state-property-missing` from `interactive-elements`; `modal-no-esc` and `focus-modal-not-returned` from `modal`. Every other guided-test rule, including `focus-indicator-missing` and the other `modal` rules, is deterministic and resolves to `null` by construction.
+  1. **Only the AI-judged rules populate it** — `keyboard-inaccessible`, `keyboard-trap`, and `aria-role-missing` from `keyboard`; `aria-name-missing-incorrect`, `aria-role-missing`, and `aria-state-property-missing` from `interactive-elements`; `modal-no-esc` and `focus-modal-not-returned` from `modal`. Every other IGT rule, including `focus-indicator-missing` and the other `modal` rules, is deterministic and resolves to `null` by construction.
   2. **MCP runs request a lean AI response upstream.** The analysis service makes its reasoning fields optional when the caller asks for the trimmed response, which is what the MCP path does. The server builds `aiReasoning` by collapsing the rule's AI _suggestion_ and _reasoning_, so on a lean run it can degrade to the suggestion alone, or to `null` even for one of the three rules above.
 
   So a `null` `aiReasoning` means "no explanation came back", never "the AI had no concerns". Do not report its absence as evidence the element is fine, and do not retry the scan to try to obtain it.
@@ -218,7 +218,7 @@ Phased selection lets the user choose which elements the `interactive-elements` 
 
 ## Building a `remediate` call
 
-One call, all issues from one scan — `analyze` issues and guided-test issues together — `id` on each:
+One call, all issues from one scan — `analyze` issues and IGT issues together — `id` on each:
 
 ```
 remediate({
@@ -229,7 +229,7 @@ remediate({
       rule:        <issue.rule>,
       elementHtml: <issue.source>,                // never "" — see the empty-source warning above
       remediation: <issue.summary> + " " + <issue.description> + " " + <issue.helpText>
-                   // guided-test issue: <issue.summary> + " " + <issue.help> + " " + <issue.aiReasoning, when non-null>
+                   // IGT issue: <issue.summary> + " " + <issue.help> + " " + <issue.aiReasoning, when non-null>
     },
     ...up to 25
   ]
@@ -333,7 +333,7 @@ An entry whose `error.code` is `unsupported_rule` means `remediate` has no guida
 
 4. Apply each `code_fix` to the responsible source file (adapting to the real component), then re-run `analyze` on the same URL to confirm the issues are gone.
 
-### Guided-test variant
+### IGT variant
 
 When the user asked for a modal check, `analyze({ url, igtTools: ["modal"], modalTriggerSelector: "#open-modal" })` returns, among others:
 
@@ -356,7 +356,7 @@ When the user asked for a modal check, `analyze({ url, igtTools: ["modal"], moda
 }
 ```
 
-Verify with the same `analyze` call — the same `igtTools`, which costs credits again — only if the user wants the guided test re-checked. Otherwise, verify the `data.axe` side with a plain `analyze`.
+Verify with the same `analyze` call — the same `igtTools`, which costs credits again — only if the user wants the IGT re-checked. Otherwise, verify the `data.axe` side with a plain `analyze`.
 
 ## Common mistakes
 
@@ -367,8 +367,8 @@ Verify with the same `analyze` call — the same `igtTools`, which costs credits
 - **Reading issues from `response.issues`.** They are under `response.data`.
 - **Using `selector` for `elementHtml`.** `remediate` needs the element's HTML (`source`); `selector` is an array path anyway.
 - **Ignoring per-issue `status`.** A batch can partially fail; a failed entry has `error`, not `remediation`.
-- **Mapping guided-test issues as if they were `analyze` issues.** They have no `description`/`helpText`; use `summary` + `help` + `aiReasoning`.
-- **Sending a guided-test issue with an empty `source`.** One empty `elementHtml` fails the whole `remediate` call. Rebuild it from `selector` first.
+- **Mapping IGT issues as if they were `analyze` issues.** They have no `description`/`helpText`; use `summary` + `help` + `aiReasoning`.
+- **Sending an IGT issue with an empty `source`.** One empty `elementHtml` fails the whole `remediate` call. Rebuild it from `selector` first.
 - **Reading `data.igt.keyboard` without checking `data.igt.upgradeRequired`.** On free tier there is no `keyboard` key; relay the upgrade message instead.
 - **Treating `igtElements.length` as the issue count.** It is the processed-element inventory; the count is `issues.length`.
 - **Calling the standalone `igt` tool.** It is deprecated. Pass `igtTools` to `analyze`.

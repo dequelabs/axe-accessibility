@@ -27,9 +27,9 @@ Write alt text that conveys only the **informative content** of the image — no
 - Associate every input with a programmatic label via `<label for>`, wrapping `<label>`, or `aria-labelledby`. Placeholder text is not a label.
 - The label should match the visible prompt so voice-control users can target it by name.
 
-## Guided-test rules (from `analyze` with `igtTools`)
+## IGT rules (from `analyze` with `igtTools`)
 
-These come from guided tests, not axe-core, and their rule IDs are IGT-specific. Fixes are usually structural rather than attribute-level. The tool that produced an issue is in its `manifestGuide`.
+These come from Intelligent Guided Tests (IGTs), not axe-core, and their rule IDs are IGT-specific. Fixes are usually structural rather than attribute-level. The tool that produced an issue is in its `manifestGuide`.
 
 ### Keyboard (`manifestGuide: "keyboard"`)
 
@@ -57,7 +57,7 @@ These issues arrive with an empty `source`. Find the dialog through `selector` b
 - **Dismissal and focus restoration** — `Esc` and a visible close control must close the modal, and focus must return to the control that opened it. These are assessed only when the run used `modalTriggerSelector`. `terminatedReason: "dismissibility-unavailable"` means they were **not tested**, so don't report them as passing.
 - A `terminatedReason` of `modal-not-detected`, `trigger-not-resolved`, or `modal-selector-not-resolved` means nothing was assessed. Check the selector the user gave you rather than reporting the modal as clean.
 
-`aiReasoning` on guided-test issues explains the AI's inference and will sometimes admit uncertainty about DOM it could not fully resolve (e.g. a label whose associated input it did not see). Read it as a lead, confirm in the code, then fix.
+`aiReasoning` on IGT issues explains the AI's inference and will sometimes admit uncertainty about DOM it could not fully resolve (e.g. a label whose associated input it did not see). Read it as a lead, confirm in the code, then fix.
 
 ## Advanced Rules findings (`isAdvanced: true`)
 
@@ -66,7 +66,7 @@ Advanced Rules use screenshots, computer vision, and LLMs, so these findings are
 Their rule IDs carry an **`advanced/`** prefix, so they are identifiable by rule ID as well as by `isAdvanced`. Field shape is identical to an axe-core issue.
 
 - **`advanced/text-contrast`** — contrast cases axe-core cannot compute, e.g. text over a gradient, image, or video background. Fix the design (solid backing, scrim, token change) rather than nudging a single hex value until a checker passes.
-- **`advanced/css-focus-visible`** — a control's focus indicator is hidden by CSS. Same fix discipline as the keyboard guided test's `focus-indicator-missing`: restore a visible `:focus-visible` style meeting 3:1 contrast, and look for a global `outline: none` reset as the root cause rather than patching one component. These two findings often co-occur — remediate the shared cause once rather than both reports separately.
+- **`advanced/css-focus-visible`** — a control's focus indicator is hidden by CSS. Same fix discipline as the keyboard IGT's `focus-indicator-missing`: restore a visible `:focus-visible` style meeting 3:1 contrast, and look for a global `outline: none` reset as the root cause rather than patching one component. These two findings often co-occur — remediate the shared cause once rather than both reports separately.
 - **Pseudo-headings** — text styled to look like a heading but marked up as a `<p>`/`<div>`/`<span>`. The fix is real heading markup at the correct level, not `role="heading"` bolted on, and not restyling the text to look less heading-like.
 - **Unhelpful alt text** — the image has _an_ `alt`, so axe-core passes, but the text is uninformative (`"image"`, `"photo"`, a filename, or duplicated adjacent text). Apply the image-alt conventions above; this is the finding those conventions exist for.
 

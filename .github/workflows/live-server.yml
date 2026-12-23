@@ -5,7 +5,7 @@ name: Live server check
 #
 # Requires the AXE_API_KEY_DEV secret, an API key from a shared MCP team account,
 # used only by this check. The account must be entitled to Advanced Rules and
-# every guided test (the server hides parameters the account can't use), and its
+# every IGT (the server hides parameters the account can't use), and its
 # Advanced Rules policy must not be fixed: a fixed policy overrides the check's
 # advancedRules: "disabled", so each run would consume AI credits. The
 # AXE_SERVER_URL repository variable overrides the environment. Scheduled
