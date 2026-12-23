@@ -19,15 +19,15 @@ The tools may appear under a client-specific prefix (for example `mcp__axe-mcp-s
 The shapes and parameters described here are those of **server 1.11.0**. The bundled
 config pins `axe-mcp-server@1.11.0` and the documented Docker image is tagged `v1.11.0`,
 but a hand-written config may run a different release. That matters because the server builds its own tool descriptions and input
-schemas at startup, from the account's entitlements — `advancedRules` and `igtTools`
+schemas at startup, from the features enabled for the account — `advancedRules` and `igtTools`
 are both dropped from the published schema when unavailable, and the `igtTools` enum
-narrows to the tools the account actually has.
+narrows to the Intelligent Guided Tests (IGTs) enabled for the account.
 
 So treat the live tool description and schema as authoritative, and this file as
 guidance for reading what comes back:
 
-- A parameter described here but absent from the schema means the account is not
-  entitled to it, not that the server is old. Do not pass it.
+- A parameter described here but absent from the schema means it is not
+  enabled for the account, not that the server is old. Do not pass it.
 - If a response does not match the shapes below, re-read the tool's own description
   before assuming the call failed.
 - `serverInfo.version` in the MCP `initialize` response reports the running version if
@@ -150,7 +150,7 @@ When the organization's Axe Configuration settings were applied to the scan, the
 
 **Pass `advancedRules` when the user asks for it.** A request like "run a11y analysis with thorough advanced rules" or "scan with advanced rules disabled" maps directly onto this parameter.
 
-**It is conditionally advertised.** The server removes `advancedRules` from `analyze`'s published schema when Advanced Rules are not enabled for the caller — so on an unentitled or free-tier account the parameter is absent from the tool definition and passing it is silently ignored (no validation error, because the field is not in the schema). `igtTools` works the same way: its enum lists only the guided tests the account is entitled to, and the whole parameter disappears when none are. **Rule out a stale server before concluding it is entitlement.** Absence has two causes: the account is not entitled, or the server predates the feature (`igtTools` needs 1.5.0+). The bundled npm config is pinned to 1.11.0, so there it is almost always entitlement. On any other config, including every Docker config (copied by hand, possibly from an older plugin release or still on `:latest`), check `serverInfo.version` from the MCP `initialize` response against the feature's minimum version first; only on a current server does absence mean the account lacks the entitlement.
+**It is conditionally advertised.** The server removes `advancedRules` from `analyze`'s published schema when Advanced Rules are not enabled for the caller — so on an unentitled or free-tier account the parameter is absent from the tool definition and passing it is silently ignored (no validation error, because the field is not in the schema). `igtTools` works the same way: its enum lists only the IGTs enabled for the account, and the whole parameter disappears when none are. **Rule out a stale server before concluding the feature is not enabled.** Absence has two causes: the feature is not enabled for the account, or the server predates the feature (`igtTools` needs 1.5.0+). The bundled npm config is pinned to 1.11.0, so there it is almost always the first. On any other config, including every Docker config (copied by hand, possibly from an older plugin release or still on `:latest`), check `serverInfo.version` from the MCP `initialize` response against the feature's minimum version first; only on a current server does absence mean the feature is not enabled for the account.
 
 **Reading a screenshot honestly:** the image is the page as it looked _the moment before_ `axe.run()` started. On SPAs, re-renders, `useEffect` work, animations, and in-flight requests mean the DOM axe actually scanned can differ from the picture. Do not describe an element as visible-but-not-flagged based on the screenshot — that skew, not a missed violation, is the usual explanation.
 
@@ -174,7 +174,7 @@ analyze({ url, igtTools: ["keyboard"] })
 
 **Request only what the user asked for.** Each guided test uses AI and consumes credits. Do not add one by default, do not add all three "for completeness", and do not re-run them on every verification round. "Check keyboard accessibility" means `["keyboard"]`, not all three. Each tool may appear in the array once.
 
-**Entitlement shows in the schema.** The `igtTools` enum lists only the tests this account can run, and the parameter is absent when it can run none. If the user asks for a test the schema does not offer, say it is not enabled for their account rather than calling the deprecated `igt` tool.
+**The schema shows which IGTs are enabled.** The `igtTools` enum lists only the IGTs enabled for this account, and the parameter is absent when none are. If the user asks for a test the schema does not offer, say it is not enabled for their account rather than calling the deprecated `igt` tool.
 
 **Reading the result** (full shapes in `references/field-mapping.md`):
 
