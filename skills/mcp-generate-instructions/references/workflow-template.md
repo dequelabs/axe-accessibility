@@ -10,7 +10,7 @@ Embed the section below into the target file. Replace `analyze` / `remediate` wi
 
 This workflow applies to ANY UI code generation or modification — not only when accessibility is explicitly requested. Whenever you create, modify, or refactor user-facing UI (new components, new pages, edits to existing components), follow this exact workflow before considering the task complete.
 
-The Axe MCP Server provides two tools: `analyze` (scan a page, and optionally run guided tests) and `remediate` (batched AI fix guidance). If a standalone `igt` tool is listed, it is deprecated — do not call it.
+The Axe MCP Server provides two tools: `analyze` (scan a page, and optionally run Intelligent Guided Tests (IGTs)) and `remediate` (batched AI fix guidance). If a standalone `igt` tool is listed, it is deprecated — do not call it.
 
 #### 1. Analysis phase
 
@@ -35,13 +35,13 @@ When checking pages for accessibility issues:
   - `id` — a unique string you invent (e.g. `color-contrast-0`). REQUIRED; used to correlate results back to inputs.
   - `pageUrl` — the analyze response's top-level `pageUrl`.
   - `rule` — the issue's `rule`.
-  - `elementHtml` — the issue's **`source`** (the element's HTML, not its selector). NEVER send an empty string: one empty `elementHtml` fails the whole batch. Modal guided-test issues come back with `source: ""` — find the element at its `selector` in the code and send its real HTML.
+  - `elementHtml` — the issue's **`source`** (the element's HTML, not its selector). NEVER send an empty string: one empty `elementHtml` fails the whole batch. Modal IGT issues come back with `source: ""` — find the element at its `selector` in the code and send its real HTML.
   - `remediation` — the issue's **`summary`** (where the actionable detail lives) plus `description` and `helpText` for context.
 - Do NOT pass the issue's own `remediation` field into this parameter. On an analyze issue, `remediation` is an OBJECT of raw axe check data (`{any, all, none}`), not the string the tool expects.
 - Correlate results back by `id` and check each entry's `status`. A batch can partially fail; a failed entry has `error` instead of `remediation`.
 - If `data.upgradeRequired === true` instead of a results array, the account is on the free tier: relay `data.message` to the user.
 - Review the guidance before changing code. `code_fix` is a suggested snippet based only on the element HTML you sent — adapt it to the real component instead of pasting it.
-- `remediate` and guided tests are the two things that consume AI credits; a plain `analyze` does not. `remediate` charges **per issue in the batch**, not per call. Batching is the tool's contract, not a discount — cost scales with the number of issues sent. When a scan returns a lot of issues (more than ~30), report the count to the user before remediating rather than spending unprompted.
+- `remediate` and IGTs are the two things that consume AI credits; a plain `analyze` does not. `remediate` charges **per issue in the batch**, not per call. Batching is the tool's contract, not a discount — cost scales with the number of issues sent. When a scan returns a lot of issues (more than ~30), report the count to the user before remediating rather than spending unprompted.
 - If asked to reduce cost, first narrow scope (critical/serious impact only, or one region). Only then collapse repeated instances, grouping by rule + **normalized** element identity: strip positional indices from the selector path (`:nth-child(7)` -> `:nth-child(n)`). Do NOT group on the raw selector (unique per element) or raw source (too strict). For content-dependent rules — `image-alt`, `link-name`, `button-name`, `label`, `frame-title` — also require matching `src`/text/`href`, since N cards with N different images share one normalized selector but need N different names. Always state what was collapsed.
 
 #### 3. Verification phase
@@ -51,9 +51,9 @@ After applying fixes:
 - Re-run `analyze` on the same URL to confirm the issues are resolved.
 - Confirm zero violations before considering the task complete. If issues remain, repeat the loop.
 
-#### 4. Guided tests (ONLY when the user asks)
+#### 4. IGTs (ONLY when the user asks)
 
-`analyze` alone cannot detect focus order, focus traps, focus visibility, wrong accessible names/roles/states, or modal focus handling. Guided tests can. They run through `analyze`'s `igtTools` parameter, in the same call as the scan:
+`analyze` alone cannot detect focus order, focus traps, focus visibility, wrong accessible names/roles/states, or modal focus handling. IGTs can. They run through `analyze`'s `igtTools` parameter, in the same call as the scan:
 
 ```
 analyze({ url, igtTools: ["keyboard"] })                      // keyboard access, tab order, focus traps, focus visibility
@@ -61,11 +61,11 @@ analyze({ url, igtTools: ["interactive-elements"] })          // accessible name
 analyze({ url, igtTools: ["modal"], modalTriggerSelector })   // dialog semantics, focus in/out, dismissal
 ```
 
-- Guided tests use AI and consume credits. Run one ONLY when the user asks for what it covers, request only that test, and NEVER add `igtTools` by default or to verification scans.
+- IGTs use AI and consume credits. Run one ONLY when the user asks for what it covers, request only that test, and NEVER add `igtTools` by default or to verification scans.
 - With `igtTools`, `data` is `{ axe: [...], igt: { "<tool>": {...} } }`. FIRST check `data.igt.upgradeRequired === true`. If it is set, the account is on the free tier: relay `data.igt.message` and treat `data.axe` as a normal scan.
 - Otherwise check each `data.igt.<tool>.status`. `"complete"` carries `issues` (count with `issues.length`; `igtElements` is NOT a list of issues). `"analysis_failed"` means the AI analyzed none of the test's elements: NEVER report that test as passing; relay its `error` and still use any `issues`. `"error"` carries `error`; report "the <tool> test failed: <error>". A `terminatedReason` means results may be partial.
 - For `modal`, pass `modalTriggerSelector` (or `modalSelector`) using ONLY selectors the user named. Without a trigger, dismissal and focus restoration are not tested. Add `scanOpenDialog: true` when the user wants the dialog's content scanned too: the page scan runs before the dialog opens. Its issues arrive in the modal entry's `openDialog.issues`, shaped like `data.axe` issues. An `openDialog` with `status: "not_run"` is NOT a clean dialog: with `reason: "covered-by-page-scan"` its issues are already in `data.axe`; otherwise report the dialog as not scanned. To verify dialog fixes, run a plain `analyze` with a `before` step that clicks the same trigger, so the dialog is open during the scan.
-- Guided-test issues have a DIFFERENT shape from analyze issues — `help`, `summary`, `impact`, `rule`, `selector`, `source`, `manifestGuide`, `aiReasoning`, with no `description`/`helpText`. Map `remediation` from `summary` + `help` + `aiReasoning`. Their `rule` values are IGT IDs (`keyboard-inaccessible`, `aria-name-missing-incorrect`, `focus-modal-none`, ...), not axe-core rules — pass them through unchanged. They go into the same batched `remediate` call.
+- IGT issues have a DIFFERENT shape from analyze issues — `help`, `summary`, `impact`, `rule`, `selector`, `source`, `manifestGuide`, `aiReasoning`, with no `description`/`helpText`. Map `remediation` from `summary` + `help` + `aiReasoning`. Their `rule` values are IGT IDs (`keyboard-inaccessible`, `aria-name-missing-incorrect`, `focus-modal-none`, ...), not axe-core rules — pass them through unchanged. They go into the same batched `remediate` call.
 
 ### Workflow example
 
@@ -75,7 +75,7 @@ analyze({ url, igtTools: ["modal"], modalTriggerSelector })   // dialog semantic
 3. apply fixes to source
 4. analyze          -> verify
 5. repeat until zero violations
-6. guided tests (analyze + igtTools) — only when the user asks
+6. IGTs (analyze + igtTools) — only when the user asks
 ```
 
 ### Enforcement
@@ -83,7 +83,7 @@ analyze({ url, igtTools: ["modal"], modalTriggerSelector })   // dialog semantic
 - NEVER skip the `remediate` tool when fixing accessibility issues.
 - NEVER call `remediate` once per issue — it is a batched tool.
 - ALWAYS use `analyze` and `remediate` as specified.
-- NEVER run guided tests (`igtTools`) unless the user asked for them. NEVER call the deprecated `igt` tool.
+- NEVER run IGTs (`igtTools`) unless the user asked for them. NEVER call the deprecated `igt` tool.
 
 ### Trusting findings: deterministic vs. AI-derived
 
@@ -94,7 +94,7 @@ Not all findings carry the same weight — check the flags on each issue:
 - **`isNeedsReview: true`** — needs human judgment; `impact` may be null with the estimate in `potentialImpact`.
 - **`isBestPractice: true`** — not a WCAG failure. Fix when cheap; never block on it.
 
-`aiReasoning` on guided-test issues is likewise AI-generated — a lead to confirm in code, not ground truth.
+`aiReasoning` on IGT issues is likewise AI-generated — a lead to confirm in code, not ground truth.
 
 ### Image alt text
 

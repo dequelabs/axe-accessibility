@@ -89,7 +89,7 @@ Mention these only if relevant to the user's situation (full table in `reference
 Confirm the connection works before declaring success:
 
 - **Claude Code:** advise running `/mcp` and confirming `axe-mcp-server` is listed and connected. Then run a smoke `analyze` against a known URL (e.g. `https://dequeuniversity.com/demo/mars`).
-- **Other clients:** have the user restart/reload the client, open the MCP/tools panel, confirm the axe tools (`analyze`, `remediate`) appear, then run a smoke `analyze`. A third tool, "IGT (Deprecated)", may also appear on accounts with guided tests — that is expected; guided tests run through `analyze`.
+- **Other clients:** have the user restart/reload the client, open the MCP/tools panel, confirm the axe tools (`analyze`, `remediate`) appear, then run a smoke `analyze`. A third tool, "IGT (Deprecated)", may also appear on accounts with Intelligent Guided Tests (IGTs) — that is expected; IGTs run through `analyze`.
 
 A successful smoke scan on a real page returns a sizable payload (tens of KB) — that is expected, not an error. If the client complains the result is too large, scope the scan with `analyze`'s `selector` parameter.
 

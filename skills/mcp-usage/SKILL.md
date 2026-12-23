@@ -1,14 +1,14 @@
 ---
 name: mcp-usage
-description: This skill should be used whenever the Axe MCP Server tools (analyze, remediate) are available and the task involves accessibility, a11y, WCAG conformance, keyboard navigation, modal dialogs, accessible names and roles, or "fix accessibility issues" on web UI. It teaches the correct analyze -> remediate -> verify workflow, guided tests (keyboard, interactive elements, modal) through analyze's igtTools, the exact field mapping between the tools, batching rules, and credit-aware usage. Trigger phrases include "check accessibility", "scan for a11y issues", "fix accessibility violations", "make this accessible", "axe scan", "test keyboard accessibility", "check tab order", "check focus traps", "test my modal", "check the dialog's focus handling", "audit accessible names and roles", "check my custom controls".
+description: This skill should be used whenever the Axe MCP Server tools (analyze, remediate) are available and the task involves accessibility, a11y, WCAG conformance, keyboard navigation, modal dialogs, accessible names and roles, or "fix accessibility issues" on web UI. It teaches the correct analyze -> remediate -> verify workflow, Intelligent Guided Tests (IGTs) for keyboard, interactive elements, and modals through analyze's igtTools, the exact field mapping between the tools, batching rules, and credit-aware usage. Trigger phrases include "check accessibility", "scan for a11y issues", "fix accessibility violations", "make this accessible", "axe scan", "test keyboard accessibility", "check tab order", "check focus traps", "test my modal", "check the dialog's focus handling", "audit accessible names and roles", "check my custom controls".
 ---
 
 # Using the Axe MCP Server effectively
 
 Deque's Axe MCP Server exposes two tools:
 
-- **`analyze`** — scan a URL with the real Axe DevTools engine (axe-core rules plus Advanced Rules). On request, it also runs **guided tests** against the same page in the same call through its `igtTools` parameter: `keyboard`, `interactive-elements`, and `modal`.
-- **`remediate`** — get AI fix guidance for a **batch** of issues, from the axe scan and guided tests alike.
+- **`analyze`** — scan a URL with the real Axe DevTools engine (axe-core rules plus Advanced Rules). On request, it also runs **Intelligent Guided Tests (IGTs)** against the same page in the same call through its `igtTools` parameter: `keyboard`, `interactive-elements`, and `modal`.
+- **`remediate`** — get AI fix guidance for a **batch** of issues, from the axe scan and IGTs alike.
 
 Some servers also list a standalone **`igt`** tool titled "IGT (Deprecated)". It is kept only for backward compatibility. **Do not call it** — pass `igtTools` to `analyze` instead.
 
@@ -21,7 +21,7 @@ config pins `axe-mcp-server@1.11.0` and the documented Docker image is tagged `v
 but a hand-written config may run a different release. That matters because the server builds its own tool descriptions and input
 schemas at startup, from the features enabled for the account — `advancedRules` and `igtTools`
 are both dropped from the published schema when unavailable, and the `igtTools` enum
-narrows to the Intelligent Guided Tests (IGTs) enabled for the account.
+narrows to the IGTs enabled for the account.
 
 So treat the live tool description and schema as authoritative, and this file as
 guidance for reading what comes back:
@@ -41,7 +41,7 @@ Apply this loop whenever creating, modifying, or auditing user-facing UI — not
 2. **Remediate.** Collect **all** issues from that one scan and send them in **one batched `remediate` call** (up to 25 issues). Send every instance — do **not** collapse issues that share a rule. Apply the returned guidance to the source code. Do not invent fixes without consulting `remediate`.
 3. **Verify.** Re-run `analyze` on the same URL and confirm zero violations before considering the task complete. If issues remain, repeat.
 
-**Guided tests run only when the user asks for what they cover** — keyboard operability, accessible names/roles/states of controls, or modal behavior. They use AI and consume credits, so never add `igtTools` by default, and never add it to the loop's verification scans on your own. When a request does call for one, see "Guided tests" below. When the user has not asked but the UI clearly warrants one (a new dialog, a custom widget), you may _suggest_ the relevant test and its cost — do not run it unprompted.
+**IGTs run only when the user asks for what they cover** — keyboard operability, accessible names/roles/states of controls, or modal behavior. They use AI and consume credits, so never add `igtTools` by default, and never add it to the loop's verification scans on your own. When a request does call for one, see "IGTs" below. When the user has not asked but the UI clearly warrants one (a new dialog, a custom widget), you may _suggest_ the relevant test and its cost — do not run it unprompted.
 
 ## `remediate` is batched, not per-issue
 
@@ -56,8 +56,8 @@ remediate({ issues: [
 
 - **`id` is required** and is a string you invent, unique within the call (convention: rule ID + counter). It exists only so results can be correlated back to inputs — match on it rather than on array position.
 - **`pageUrl` is per-issue and optional.** Pass it when you have it; it improves the guidance.
-- **`elementHtml` must be non-empty on every entry.** A single empty value fails the **whole** batch. Modal guided-test issues come back with `source: ""` — rebuild their HTML from `selector` first (see the field mapping).
-- **Never call `remediate` once per issue.** One call per `analyze` pass, covering its axe and guided-test issues together.
+- **`elementHtml` must be non-empty on every entry.** A single empty value fails the **whole** batch. Modal IGT issues come back with `source: ""` — rebuild their HTML from `selector` first (see the field mapping).
+- **Never call `remediate` once per issue.** One call per `analyze` pass, covering its axe and IGT issues together.
 - More than 25 issues: split into sequential batches of 25.
 
 ### Send every instance — do not collapse by rule
@@ -90,7 +90,7 @@ Each result is `{ id, status: "ok" | "error", remediation | error }`. On success
 
 `analyze` returns `{ data: [...issues], pageUrl, advancedRules }` — the issues are under **`data`**, not `issues`. With `igtTools`, `data` becomes `{ axe: [...issues], igt: { "<tool>": {...} } }`.
 
-| remediate field | From an axe issue                      | From a guided-test issue                                                    |
+| remediate field | From an axe issue                      | From an IGT issue                                                           |
 | --------------- | -------------------------------------- | --------------------------------------------------------------------------- |
 | `id`            | invented by you, unique in the batch   | invented by you, unique in the batch                                        |
 | `pageUrl`       | the response's top-level `pageUrl`     | the response's top-level `pageUrl`                                          |
@@ -135,9 +135,9 @@ When the organization's Axe Configuration settings were applied to the scan, the
 
 ## Scoping and setup parameters on `analyze`
 
-- **`selector`** — scope the scan to a region instead of the whole page. It also scopes the `keyboard` and `interactive-elements` guided tests to that region. A single CSS string for a top-frame element (`"#main"`), or an **array to step into iframes** (`["iframe#checkout", "#form"]`): every string but the last selects an iframe, and the last selects the element inside the innermost one. It cannot target an element inside a shadow root. Use it when working on one component. Note it **fails the scan** if nothing matches (`Selector did not match any element on the page`), so only use selectors you have confirmed exist.
+- **`selector`** — scope the scan to a region instead of the whole page. It also scopes the `keyboard` and `interactive-elements` IGTs to that region. A single CSS string for a top-frame element (`"#main"`), or an **array to step into iframes** (`["iframe#checkout", "#form"]`): every string but the last selects an iframe, and the last selects the element inside the innermost one. It cannot target an element inside a shadow root. Use it when working on one component. Note it **fails the scan** if nothing matches (`Selector did not match any element on the page`), so only use selectors you have confirmed exist.
 - **`cookies`** — injected into the browser context **before** navigation, so they ride the very first request. Use for environment-routing cookies (staging/feature-branch selectors an edge layer reads) or a pre-authenticated session cookie. Each needs `name`, `value`, `domain` (leading dot to share across subdomains); optional `path`, `sameSite`, `secure`, `httpOnly`, `expires`.
-- **`before`** — `click` / `fill` / `waitFor` / `scroll` steps that run **after** navigation, to log in, reach a view, or load lazy content. Guided tests run on the page state `before` leaves behind. If a guided test fails and another remains in the same call, the browser restarts and the `before` steps run again, so a step that submits or writes data can repeat. When the server advertises it, a `{ action: "wait", ms }` step pauses for a fixed time. Use it only when nothing observable marks readiness — prefer `waitFor` on a real selector. Each step is capped at 5000ms and the total across steps at 10000ms. Going over either rejects the request.
+- **`before`** — `click` / `fill` / `waitFor` / `scroll` steps that run **after** navigation, to log in, reach a view, or load lazy content. IGTs run on the page state `before` leaves behind. If an IGT fails and another remains in the same call, the browser restarts and the `before` steps run again, so a step that submits or writes data can repeat. When the server advertises it, a `{ action: "wait", ms }` step pauses for a fixed time. Use it only when nothing observable marks readiness — prefer `waitFor` on a real selector. Each step is capped at 5000ms and the total across steps at 10000ms. Going over either rejects the request.
   - **Scrolling:** add `{ action: "scroll", to: "bottom" }` when content loads or changes only once it is scrolled into view (lazy-loaded sections, infinite lists, sticky headers). `to` is `"top"`, `"bottom"`, an element (`{ action: "scroll", to: { selector: "#reviews" } }`), or coordinates (`{ action: "scroll", to: { x: 0, y: 1200 } }`). Follow a scroll to the bottom with one to `"top"` if the scan should see the page as first loaded. Skip it for pages that render everything up front: the scan covers the whole DOM, not only the viewport. If a note in `messages` says a scroll step timed out, the scan may have missed content that was still loading, so retry or tell the user.
 - **`viewportWidth` / `viewportHeight`** — default is **1000×1080**. Set both explicitly to test responsive breakpoints (e.g. 375×812 for mobile); contrast and target-size results genuinely differ by viewport.
 - **`screenshot`** — an **object**, not a boolean: `{}` for a PNG, or `{ format: "jpeg" }`. It returns the viewport as an MCP image content block alongside the report. Request it **only when the user asks to see or save the page** — images are expensive in tokens. Capture is best-effort and never fails a scan; if it times out, the results still return with a note. It covers the visible viewport only, so pass a tall `viewportHeight` (e.g. `4096`) to capture more of the page.
@@ -146,7 +146,7 @@ When the organization's Axe Configuration settings were applied to the scan, the
   - Under Docker, a saved file lands inside the container and needs a mounted volume to reach the host.
 - **`advancedRules`** — per-scan confidence preset: `"precise"` (90%, fewest findings), `"balanced"` (70%), `"thorough"` (50%, most findings), or `"disabled"` for a purely deterministic axe-core scan. The percentage strings `"90%"` / `"70%"` / `"50%"` are accepted as aliases, and input is trimmed and lowercased. An unrecognized value is a validation error, not a silent fallback. Takes precedence over the server's `AXE_ADVANCED_RULES`.
 - **`chromePath`** — npm distribution only; overrides `AXE_CHROME_PATH`. Rejected under Docker.
-- **`igtTools`, `includeSelectors`, `modalTriggerSelector`, `modalSelector`, `scanOpenDialog`, `interactive`/`sessionID`/`selectedIDs`** — guided-test parameters; see "Guided tests" below.
+- **`igtTools`, `includeSelectors`, `modalTriggerSelector`, `modalSelector`, `scanOpenDialog`, `interactive`/`sessionID`/`selectedIDs`** — IGT parameters; see "IGTs" below.
 
 **Pass `advancedRules` when the user asks for it.** A request like "run a11y analysis with thorough advanced rules" or "scan with advanced rules disabled" maps directly onto this parameter.
 
@@ -158,9 +158,9 @@ When the organization's Axe Configuration settings were applied to the scan, the
 
 **Secrets rule (both `before` and `cookies`):** selectors and cookie **names** appear in server logs and error messages. Only a `fill` step's `value` and a cookie's `value` are treated as sensitive and never logged. Put passwords, tokens, and session values there — never in a selector or a cookie name.
 
-## Guided tests (`igtTools` on `analyze`)
+## IGTs (`igtTools` on `analyze`)
 
-Guided tests are Intelligent Guided Tests (IGT) that drive the page the way a tester would, with AI judging the results. They find what a static scan structurally cannot. They run **after** the axe scan, in the same browser and the same call:
+IGTs drive the page the way a tester would, with AI judging the results. They find what a static scan structurally cannot. They run **after** the axe scan, in the same browser and the same call:
 
 ```
 analyze({ url, igtTools: ["keyboard"] })
@@ -172,18 +172,18 @@ analyze({ url, igtTools: ["keyboard"] })
 | `interactive-elements` | accessible names, roles, or states of buttons, links, and custom controls | missing or incorrect accessible name, role, or state                                                                      |
 | `modal`                | a dialog/modal's accessibility, focus handling, or dismissal              | missing dialog semantics, focus not moved into the modal, focus escaping it, failed dismissal, focus not restored         |
 
-**Request only what the user asked for.** Each guided test uses AI and consumes credits. Do not add one by default, do not add all three "for completeness", and do not re-run them on every verification round. "Check keyboard accessibility" means `["keyboard"]`, not all three. Each tool may appear in the array once.
+**Request only what the user asked for.** Each IGT uses AI and consumes credits. Do not add one by default, do not add all three "for completeness", and do not re-run them on every verification round. "Check keyboard accessibility" means `["keyboard"]`, not all three. Each tool may appear in the array once.
 
 **The schema shows which IGTs are enabled.** The `igtTools` enum lists only the IGTs enabled for this account, and the parameter is absent when none are. If the user asks for a test the schema does not offer, say it is not enabled for their account rather than calling the deprecated `igt` tool.
 
 **Reading the result** (full shapes in `references/field-mapping.md`):
 
-1. **Upgrade prompt first.** If `data.igt.upgradeRequired === true`, the account is on the free tier. Relay `data.igt.message` to the user and stop there for guided tests — there are no per-tool results. `data.axe` is still a normal scan; process it.
+1. **Upgrade prompt first.** If `data.igt.upgradeRequired === true`, the account is on the free tier. Relay `data.igt.message` to the user and stop there for IGTs — there are no per-tool results. `data.axe` is still a normal scan; process it.
 2. **Then each tool independently.** `data.igt.<tool>.status` is `"complete"` (with `issues`, `igtElements`), `"analysis_failed"`, or `"error"` (with `error`, reported as "the `<tool>` test failed: `<error>`"). `"analysis_failed"` means the AI could analyze none of the test's elements, so its AI-based checks did not run: never report that test as passing. Relay its `error`, which says what to try next, and still report any `issues` it carries. A per-tool error never fails the call or affects `data.axe`. If a `keyboard` error says the page has too many tab stops, offer to test a smaller part of the page by passing `selector`.
 3. **Count issues with `issues.length`.** `igtElements` is everything processed, not a list of problems. Report elements with `analysisFailed: true` separately, as elements that could not be analyzed; a `"complete"` result counts them in `unanalyzedElementCount` when there are any.
 4. **Read `terminatedReason`** if present — the run ended early and results may be partial (`keyboard-trap`, `insufficient-credits`, `modal-not-detected`, ...). It is not an error.
 
-**Issue shape:** `help`, `summary`, `impact`, `rule`, `selector`, `source`, `manifestGuide`, `aiReasoning`. There is **no `description` or `helpText`** — map `summary` + `help` (+ `aiReasoning` where non-null) into `remediation`. `rule` values are **IGT rule IDs** (`keyboard-inaccessible`, `aria-name-missing-incorrect`, `focus-modal-none`, ...), not axe-core ones. Pass them to `remediate` as-is. Guided-test issues go in the **same** batched `remediate` call as `data.axe` issues.
+**Issue shape:** `help`, `summary`, `impact`, `rule`, `selector`, `source`, `manifestGuide`, `aiReasoning`. There is **no `description` or `helpText`** — map `summary` + `help` (+ `aiReasoning` where non-null) into `remediation`. `rule` values are **IGT rule IDs** (`keyboard-inaccessible`, `aria-name-missing-incorrect`, `focus-modal-none`, ...), not axe-core ones. Pass them to `remediate` as-is. IGT issues go in the **same** batched `remediate` call as `data.axe` issues.
 
 `aiReasoning` is AI-generated and sometimes reasons about elements it cannot fully see (it will say so). Read it as a lead to confirm in the code, not as ground truth.
 
@@ -206,21 +206,21 @@ The modal test's own issues come back with **`source: ""`**. Rebuild `elementHtm
 
 ## Credit and output awareness
 
-- **Two things spend AI credits: `remediate` and guided tests.** A plain `analyze` does not.
+- **Two things spend AI credits: `remediate` and IGTs.** A plain `analyze` does not.
 - `remediate` consumes AI credits from the organization's allocation, **per issue in the batch** — not per call. Batching is the tool's contract, not a discount: cost scales with how many issues you send, so 25 issues in one call costs about 25 times one issue. Never call it speculatively or to "explore" — only for real issues returned by `analyze`.
-- **Guided tests (`igtTools`) consume credits too**, on every call that includes them. Request only the tests the user asked for, and don't repeat them on verification rounds unless the user wants the guided test re-checked. If a run ends with `terminatedReason: "insufficient-credits"`, tell the user rather than retrying.
+- **IGTs (`igtTools`) consume credits too**, on every call that includes them. Request only the tests the user asked for, and don't repeat them on verification rounds unless the user wants the IGT re-checked. If a run ends with `terminatedReason: "insufficient-credits"`, tell the user rather than retrying.
 - Because cost tracks issue count, a large page is a genuine spend decision. When a scan returns a lot of issues (say more than ~30), tell the user the count before remediating rather than working through hundreds of issues unprompted.
 - `analyze` without `igtTools` does not consume credits, so re-running it to verify is cheap and expected.
 - On a free-tier account, `remediate` returns `data.upgradeRequired: true` with a `message` instead of results. Relay the message rather than treating it as an empty batch.
-- **Scans can return very large payloads** — a real-world page can produce ~85KB from a plain `analyze`, and guided tests add their `igtElements` inventory on top. This can exceed a client's tool-result limit. Mitigate by scoping `analyze` with `selector`, and when reading a spilled result file, extract just the issue fields you need rather than re-reading the whole payload.
+- **Scans can return very large payloads** — a real-world page can produce ~85KB from a plain `analyze`, and IGTs add their `igtElements` inventory on top. This can exceed a client's tool-result limit. Mitigate by scoping `analyze` with `selector`, and when reading a spilled result file, extract just the issue fields you need rather than re-reading the whole payload.
 
 ## Rule-specific guidance
 
-Some rules need judgment beyond the generic fix guidance. The most important is image alt text: describe only the informative content of the image, not its surrounding context, and never repeat text already present near the image. Consult `references/rule-tips.md` for `image-alt`, `color-contrast`, `link-name`/`button-name`, form labeling, the guided-test rules (keyboard, interactive elements, modal), and Advanced Rules findings before applying fixes for those.
+Some rules need judgment beyond the generic fix guidance. The most important is image alt text: describe only the informative content of the image, not its surrounding context, and never repeat text already present near the image. Consult `references/rule-tips.md` for `image-alt`, `color-contrast`, `link-name`/`button-name`, form labeling, the IGT rules (keyboard, interactive elements, modal), and Advanced Rules findings before applying fixes for those.
 
 ## Additional resources
 
-- **`references/field-mapping.md`** — full `analyze` and guided-test response and issue shapes, the upgrade-prompt and empty-`source` cases, phased selection, and a complete batched analyze -> remediate -> apply example.
+- **`references/field-mapping.md`** — full `analyze` and IGT response and issue shapes, the upgrade-prompt and empty-`source` cases, phased selection, and a complete batched analyze -> remediate -> apply example.
 - **`references/rule-tips.md`** — per-rule remediation nuances.
 - **`references/cost-control.md`** — economizing on credits: the `rule` + normalized-element dedup key, which rules are unsafe to collapse, and how to report and apply collapsed results.
 
