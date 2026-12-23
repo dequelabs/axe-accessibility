@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file. See [commit-and-tag-version](https://github.com/absolute-version/commit-and-tag-version) for commit guidelines.
 
+## [0.5.0](https://github.com/dequelabs/axe-accessibility/compare/v0.4.1...v0.5.0) (2026-12-23)
+
+### Features
+
+- Support Axe MCP Server 1.11.0 ([#80](https://github.com/dequelabs/axe-accessibility/issues/80)) ([629e905](https://github.com/dequelabs/axe-accessibility/commit/629e905ac58ba0611176f6cbba72d919599287bc))
+
 ## [0.4.1](https://github.com/dequelabs/axe-accessibility/compare/v0.4.0...v0.4.1) (2026-12-22)
 
 ### Bug Fixes
