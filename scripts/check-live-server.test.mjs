@@ -85,6 +85,29 @@ function serverTools() {
                     ms: { type: "integer" },
                   },
                 },
+                {
+                  type: "object",
+                  properties: {
+                    action: { type: "string", const: "scroll" },
+                    to: {
+                      anyOf: [
+                        { type: "string", const: "top" },
+                        { type: "string", const: "bottom" },
+                        {
+                          type: "object",
+                          properties: { selector: { type: "string" } },
+                        },
+                        {
+                          type: "object",
+                          properties: {
+                            x: { type: "integer" },
+                            y: { type: "integer" },
+                          },
+                        },
+                      ],
+                    },
+                  },
+                },
               ],
             },
           },
@@ -109,6 +132,7 @@ function serverTools() {
           includeSelectors: { type: "array" },
           modalTriggerSelector: { type: "string" },
           modalSelector: { type: "string" },
+          scanOpenDialog: { type: "boolean" },
           interactive: { type: "boolean" },
           sessionID: { type: "string" },
           selectedIDs: { type: "array" },
@@ -341,6 +365,10 @@ test("checks every parameter and field the skills document", () => {
     "before",
     "before.action",
     "before.ms",
+    "before.to",
+    "before.to.selector",
+    "before.to.x",
+    "before.to.y",
     "chromePath",
     "cookies",
     "cookies.domain",
@@ -356,6 +384,7 @@ test("checks every parameter and field the skills document", () => {
     "interactive",
     "modalSelector",
     "modalTriggerSelector",
+    "scanOpenDialog",
     "screenshot",
     "screenshot.format",
     "screenshot.inline",
@@ -380,6 +409,7 @@ test("checks every parameter and field the skills document", () => {
     "advancedRules",
     "advancedRules.source",
     "advancedRules.value",
+    "axeConfigurationFilters",
     "data",
     "messages",
     "pageUrl",
@@ -613,6 +643,15 @@ test("fails and names a top-level response field that differs", () => {
 test("allows the documented optional messages field", () => {
   const analyze = analyzeResponse();
   analyze.messages = ["Screenshot saved to /tmp/x.png"];
+  const result = check({ analyze });
+  assert.equal(result.status, 0, result.stderr);
+});
+
+test("allows the documented optional axeConfigurationFilters field", () => {
+  const analyze = analyzeResponse();
+  analyze.axeConfigurationFilters = {
+    needsReview: { value: "enabled", source: "org_default" },
+  };
   const result = check({ analyze });
   assert.equal(result.status, 0, result.stderr);
 });
