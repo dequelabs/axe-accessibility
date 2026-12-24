@@ -8,25 +8,38 @@
 
 Compare the issues' own data, using this table. Every condition in the row must hold.
 
-| Rule                                                                       | One entry per                                                                                                                                                         |
-| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `color-contrast`                                                           | foreground color + background color + expected ratio, all three read from `summary`. Ignore the element: a link and a badge with the same three values are one entry. |
-| `link-in-text-block`                                                       | link color + surrounding text color, from `summary`. If `summary` has no colors, use the same component.                                                              |
-| `image-alt`, `input-image-alt`, `area-alt`, `role-img-alt`, `svg-img-alt`  | same image, used the same way (inside a link or button, or not). Or same component: see "Same component, different content".                                          |
-| `button-name`, `link-name`, `label`, `select-name`, `frame-title`          | same component                                                                                                                                                        |
-| Every other rule, including `target-size`, `aria-*`, and guided-test rules | same component + same failure reason in `summary` (ignore measured numbers, such as a target's width)                                                                 |
-| `advanced/*`                                                               | same component + same failure reason. Never group by color: the reported colors can be estimates.                                                                     |
+| Rule                                                                      | One entry per                                                                                                                                                                  |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `color-contrast`                                                          | foreground color + background color + expected ratio, all three read from `summary`. Ignore the element: a link and a badge with the same three values are one entry.          |
+| `link-in-text-block`                                                      | link color + surrounding text color, from `summary`. If `summary` has no colors, use the same component.                                                                       |
+| `image-alt`, `input-image-alt`, `area-alt`, `role-img-alt`, `svg-img-alt` | same image, used the same way (inside a link or button, or not). Or same component: see "Same component, different content".                                                   |
+| `button-name`, `link-name`, `label`, `select-name`, `frame-title`         | same component                                                                                                                                                                 |
+| Every other axe rule, including `target-size` and `aria-*`                | same component + same failure reason in `summary` (ignore measured numbers, such as a target's width)                                                                          |
+| Guided-test (IGT) rules                                                   | same component + same problem in `aiReasoning`. `summary` is identical for every issue of the rule, so it never proves a match. Judge the meaning, not the wording: see below. |
+| `advanced/*`                                                              | same component + same failure reason. Never group by color: the reported colors can be estimates.                                                                              |
 
-**Same component** means one piece of source code renders every member, so one edit fixes them all. When you have the source, check there. When you don't, treat elements as the same component if they have the same tag and classes, and their `selector` paths are equal once you strip positions (`:nth-child(7)` -> `:nth-child(n)`).
+**Same component** means one piece of source code renders every member, so one edit fixes them all. When you have the source, check there. When you don't, compare tag, classes, and `selector`, ignoring whatever only identifies the instance:
 
-Do not group on the raw `selector`, which is unique per element, or the raw `source`, which differs by `id`, `href`, and text.
+- **In `selector`:** positions (`:nth-child(7)`), numbered ids (`#nav-item[3]`, `#nav-item[4]`), and attribute values (`span[title="6144"]`, `a[href$="about"]`). `selector` is the shortest unique path, so two members of one list can have paths of different shapes.
+- **In classes:** state, such as `active`, `selected`, `visible`, or `swiper-slide-next`.
+- **In `source`:** `id`, `href`, inline position, and text.
+
+**Elements with no class need more proof.** Two bare `<a>` or `<img>` elements are the same component only if they sit in the same list, table, or container. A help link and a footer link are not, even when they fail the same way: grouped, they get a fix like `a { padding: 8px }` that restyles the whole site.
 
 **When unsure, keep issues separate.** An extra entry costs a little. A wrong group leaves issues unfixed.
+
+**Guided-test issues** on one component can need different fixes. In a nav of eight buttons that all fail `aria-state-property-missing`, six may need `aria-haspopup="menu"` and one `aria-haspopup="listbox"`: that is two entries. Grouped, the odd one gets the wrong attribute. Fold `aiReasoning` into the entry's `remediation`. If it is `null` for a rule that is about a role, name, or state, group only when the source code shows that the members need the same change.
 
 Never put these in one entry:
 
 - issues with different `rule` values, even on the same element
 - an `isNeedsReview` issue with a confirmed one
+
+## Same component, different backgrounds
+
+One label style on many row colors reports a different color pair per row. If the members are the same component and the text color comes from one place, send one entry: use the member with the **lowest** contrast ratio, and list every background in the coverage sentence. Before applying the color you get back, check that it passes on all of them.
+
+This is the only exception to matching `color-contrast` on colors. If the backgrounds are the part that needs to change, keep the pairs separate.
 
 ## Same component, different content
 
@@ -34,11 +47,15 @@ A grid of 12 product cards with 12 different images missing `alt` is one group: 
 
 Take the _approach_ from the guidance (where the name goes, which attribute) and write each instance's text yourself, from the data that renders it. Never copy the example's alt text or label onto the other members.
 
+## Same component, several pages
+
+A shared header or footer repeats its issues on every page. When one task covers several pages, scan them all first, then group across pages: one entry for the footer link, not one per page. Use the `pageUrl` of the member you send. If you work page by page instead, re-scan the later pages after fixing a shared component, because some of their issues are already gone.
+
 ## Building the entry
 
 - **`elementHtml`**: one member's `source`. Pick the member with the highest `impact`; on a tie, the first. Send one element, not several joined together.
 - **`impact`**, if the schema has it: that member's `impact`.
-- **`remediation`**: that member's text as usual, then one sentence saying what else the entry covers and how the members differ.
+- **`remediation`**: that member's text as usual, then one sentence saying what else the entry covers and how the members differ. Name members by their real tags and classes (`span.score`, `a.author`), never by a description ("bylines", "footer links"): `remediate` turns descriptions into CSS classes that don't exist.
 - **`id`**: as usual. Keep a list of which issues each `id` covers. You need it to apply the fix and to report.
 
 ```json
@@ -57,7 +74,7 @@ Take the _approach_ from the guidance (where the name goes, which attribute) and
 
 ## Applying a grouped result
 
-1. Go through the group's member list, not just the element you sent. For each member, find the code that styles or renders it.
+1. Go through the group's member list, not just the element you sent. For each member, find the code that styles or renders it. Take the value or the approach from `code_fix`, not its selectors: it saw one element, so its selector may miss members or match things outside the group.
 2. Fix the shared cause once: the color token, the CSS rule, the component. If members with the same colors get them from different places in the code, make the same change in each place.
 3. Before changing a shared token, check what else uses it. A color that fails on white may be correct on a dark background.
 4. Re-run `analyze`. If members of a group still fail, the group was wrong: send each remaining member as its own entry next round.

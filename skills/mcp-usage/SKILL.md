@@ -59,6 +59,7 @@ remediate({ issues: [
 - **`elementHtml` must be non-empty on every entry.** A single empty value fails the **whole** batch. Modal guided-test issues come back with `source: ""` — rebuild their HTML from `selector` first (see the field mapping).
 - **Never make a separate `remediate` call for each issue.** One call per `analyze` pass, covering its axe and guided-test issues together.
 - More than 25 entries after grouping: split into sequential batches of 25.
+- Several pages in one task: scan them all, then group across pages, so a shared footer is one entry and not one per page.
 
 ### Send one entry per distinct fix
 
