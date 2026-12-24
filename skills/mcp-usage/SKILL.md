@@ -14,12 +14,23 @@ The tools may have a client-specific prefix, such as `mcp__axe-mcp-server__analy
 
 Use this loop whenever you create, change, or audit user-facing UI.
 
-1. **Analyze** the full URL, including scheme and port. The scan is the source of truth: don't hunt through the DOM for issues instead. For several pages, scan them all before fixing.
+1. **Analyze** the full URL, including scheme and port. Always scan first; never replace the scan with your own reading of the page. For several pages, scan them all before fixing.
 2. **Group** the issues that need the same fix, then send one entry per group in **one `remediate` call** (max 25 entries; split a longer list). Never call it once per issue.
-3. **Fix** the source for every member of each group.
-4. **Verify** by scanning again, until no violations remain. Pass `advancedRules: "disabled"` if the schema has it: these scans are free, faster, and smaller. If you fixed an `advanced/*` issue, run one last scan without it.
+3. **Fix** the source for every member of each group, plus the barriers a scan can't see (below).
+4. **Verify** by scanning again, until no violations remain. Finish a round's edits first, and scan each page once per round. Pass `advancedRules: "disabled"` if the schema has it: these scans are free, faster, and smaller. If you fixed an `advanced/*` issue, run one last scan without it.
 
-Add guided tests (`keyboard`, `interactive-elements`, `modal`) **only when the user asks for what they cover**: keyboard access, names/roles/states of controls, or a dialog's behavior. They spend credits. You may suggest one. Read [`references/guided-tests.md`](references/guided-tests.md) before running one.
+## A clean scan is not a finished page
+
+A scan can't tell whether a page works with a keyboard or a screen reader. When you audit a page or fix its accessibility, also read the components it renders, including the dialogs and menus they open, and fix what you can prove from the code:
+
+- **Controls:** a `div` or `span` with a click handler must be a real `<button>` or `<a href>`. State, such as expanded or selected, must be exposed. Focus must be visible: look for `outline: none` or `outline: 0` with nothing in its place.
+- **Dialogs:** a name, focus moves in, stays in, and returns to the trigger, and Esc closes it. Use the project's own dialog component if it has one, but check what it renders: libraries can leave out the name.
+- **Structure:** a real, unique page title, headings, table headers, and field labels. Remove roles that don't match what the element does.
+- **Changes on screen:** errors and status messages are announced.
+
+Keep these fixes small, keep the design, and list them separately in your report. When the task is one component, check only that component.
+
+**Guided tests** (`keyboard`, `interactive-elements`, `modal`, through `igtTools`) find and prove these problems in the running page. They spend credits, so run them when the user asks for what they cover or approves the cost. Otherwise, end your report by naming the test that fits the page and why. Read [`references/guided-tests.md`](references/guided-tests.md) before running one.
 
 ## Group issues that need the same fix
 
@@ -62,7 +73,7 @@ Note which issues each `id` covers, and check that the group sizes add up to the
 - Take the value or approach from `code_fix`, not its selectors. Fix the shared cause once (a token, a class, a component), and check what else uses it.
 - Write each member's own alt text or label yourself. Never copy the example's.
 - When several entries touch one element, make one change that satisfies them all.
-- `isAdvanced` findings are AI-based. Confirm them in the UI, and report a false positive instead of bending the code to fit it. Other axe findings are reliable: don't dispute them.
+- `isAdvanced` and guided-test findings are AI-based. Confirm them in the UI or code, and report a false positive instead of bending the code to fit it. Other axe findings are reliable: don't dispute them.
 
 For wording alt text, labels, and similar judgment calls, see [`references/rule-tips.md`](references/rule-tips.md).
 
@@ -81,7 +92,7 @@ Scan responses are large, and most of each one is data you don't need.
 - If `axeConfigurationFilters.removedTotal` is present, an organization setting hid issues. Relay the block's `note`.
 - `isBestPractice` issues aren't WCAG failures. Fix them when it's cheap.
 
-Then report issues, not entries: `47 issues fixed, sent as 18 remediate entries`.
+Then report issues, not entries (`47 issues fixed, sent as 18 remediate entries`), what you fixed beyond the scan, and what nobody has tested yet.
 
 ## References
 

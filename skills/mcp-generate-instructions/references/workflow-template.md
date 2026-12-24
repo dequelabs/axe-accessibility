@@ -8,13 +8,14 @@ Embed the section below into the target file. Replace `analyze` / `remediate` wi
 
 Follow this loop whenever you create, change, or audit user-facing UI, before you call the task complete. The tools' own descriptions cover their other parameters.
 
-1. **Scan** each page with `analyze` and its full URL, including scheme and port. Don't look for accessibility issues by hand instead. Read the issues from the response's **`data`** array.
+1. **Scan** each page with `analyze` and its full URL, including scheme and port. Never replace the scan with your own review. Read the issues from the response's **`data`** array.
 2. **Group and remediate.** Send one `issues` array to `remediate` (max 25 entries), with **one entry per distinct fix**. NEVER call it once per issue.
    - `color-contrast`: one entry per foreground + background + expected ratio, read from `summary`.
    - Other rules: one entry per component (one piece of source code renders every member) failing for the same reason.
    - Unsure? Keep them separate. Every issue belongs to exactly one entry.
 3. **Fix the source** for EVERY issue in each group.
 4. **Verify.** Scan again until no violations remain. Pass `advancedRules: "disabled"` if the schema has it, because those scans are free and faster. If you fixed an `advanced/*` issue, run one last scan without it.
+5. **Check what a scan can't see.** Read the components you changed or audited, including the dialogs and menus they open, and fix what you can prove from the code. Every control is a real `<button>`, `<a href>`, or form field with a name, exposed state, and visible focus. Every dialog has a name, keeps focus inside, closes on Esc, and returns focus. Page titles, headings, and field labels are right. Status messages are announced. List these fixes separately in your report.
 
 **Each `remediate` entry:**
 
@@ -29,7 +30,7 @@ Follow this loop whenever you create, change, or audit user-facing UI, before yo
 
 **Credits:** `remediate` (per entry), guided tests, and AI-based Advanced Rules spend AI credits. If more than ~30 entries remain after grouping, ask before you remediate.
 
-**Guided tests:** pass `igtTools` to `analyze` (`keyboard`, `interactive-elements`, `modal`) ONLY when the user asks for what they cover. Issues are then in `data.axe` and `data.igt.<tool>.issues`. For those, build `remediation` from `summary` + `help` + `aiReasoning`. If `source` is empty, get the element's HTML from the code. A `status` other than `"complete"` is NOT a pass. Never call the deprecated `igt` tool.
+**Guided tests:** pass `igtTools` to `analyze` (`keyboard`, `interactive-elements`, `modal`) ONLY when the user asks for what they cover or approves the cost. If custom controls or dialogs need one, suggest it in your report. Issues are then in `data.axe` and `data.igt.<tool>.issues`. For those, build `remediation` from `summary` + `help` + `aiReasoning`. If `source` is empty, get the element's HTML from the code. A `status` other than `"complete"` is NOT a pass. Never call the deprecated `igt` tool.
 
 **Reporting:** if the response has `axeConfigurationFilters.removedTotal`, relay its `note` instead of calling the page clean. If `upgradeRequired` is true, relay its `message`. Don't print whole scan responses: extract the fields you need.
 

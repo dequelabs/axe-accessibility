@@ -7,7 +7,7 @@ allowed-tools: Read, Edit, Write, Glob, Grep
 
 # Run the accessibility audit loop
 
-Take a page from "has violations" to "zero violations" by iterating the Axe MCP workflow and applying real code fixes each round. This skill assumes the Axe MCP Server is already connected (`/axe-accessibility:mcp-setup`) and the `analyze` and `remediate` tools are available. (Ignore a standalone `igt` tool if the server lists one — it is deprecated; guided tests run through `analyze`.)
+Take a page from "has violations" to "zero violations" by iterating the Axe MCP workflow and applying real code fixes each round, then fix the barriers a scan can't see. This skill assumes the Axe MCP Server is already connected (`/axe-accessibility:mcp-setup`) and the `analyze` and `remediate` tools are available. (Ignore a standalone `igt` tool if the server lists one — it is deprecated; guided tests run through `analyze`.)
 
 ## Inputs
 
@@ -44,11 +44,17 @@ Repeat until zero violations or the round cap:
 4. **Apply fixes to source.** Correlate each result back by `id` and check its `status` — a batch can partially fail, and a failed entry carries `error` instead of `remediation`. For each success, locate the responsible code (use Grep/Glob to find the component rendering the element) and apply the guidance. `code_fix` is a suggested snippet derived only from the element HTML sent — adapt it to the real component rather than pasting it. Apply each result to **every** issue in its group, not only the element you sent: fix the shared component, CSS rule, or color token once where there is one, and each place separately where there isn't. When members need different text (alt text, button names), write each one's own. Apply image-alt and other judgment-heavy rules per the conventions in the `mcp-usage` skill's `references/rule-tips.md`.
 5. **Re-analyze (verify).** Re-run `analyze` on the same URL. If zero, stop and report success. Otherwise continue to the next round with the remaining issues. If a grouped fix didn't work, see "When a grouped fix doesn't work" in the `mcp-usage` skill's `references/grouping.md`.
 
-Track issue counts per round so progress is visible (e.g. `round 1: 7 -> round 2: 2 -> round 3: 0`).
+Track issue counts per round so progress is visible (e.g. `round 1: 7 -> round 2: 2 -> round 3: 0`). Finish all of a round's edits before you scan again, and scan each page once per round.
+
+## After the scan is clean
+
+Zero violations doesn't mean the page works with a keyboard or a screen reader. Follow "A clean scan is not a finished page" in the `mcp-usage` skill: read the components the page renders, including the dialogs and menus they open, and fix what you can prove from the code. Then scan once more to check that you added no new violations. These fixes don't count toward the round cap.
+
+If the user limited the audit to one component or to the scan's findings, stay within that.
 
 ## Guided tests (only when requested)
 
-`analyze` alone cannot see focus order, focus traps, focus visibility, whether a control's name/role/state is right, or how a modal handles focus. Guided tests can, but they use AI and **consume credits**. So run them **only** when the user's request asks for what they cover (see Inputs). Never add them because the page "looks interactive". If the page clearly warrants one the user didn't ask for, mention it in the final report as a suggestion, with its cost.
+`analyze` alone cannot see focus order, focus traps, focus visibility, whether a control's name/role/state is right, or how a modal handles focus. Guided tests can, but they use AI and **consume credits**. So run them **only** when the user's request asks for what they cover (see Inputs). Never add them because the page "looks interactive". If the page has custom controls, menus, or dialogs and the user didn't ask for a test, end the report by naming the test that fits, why, and that it spends credits.
 
 Run the requested tests on **round 1**, in the same call as the axe scan, so their issues join that round's batch:
 
@@ -73,13 +79,13 @@ Guided-test issues have a **different shape** — `help`, `summary`, `impact`, `
 
 ## Stopping and reporting
 
-- **Clean:** report zero violations and the number of rounds taken. If the last scan's `axeConfigurationFilters` has a `removedTotal`, say "no issues returned under the organization's filters" instead of "clean", and relay its `note`.
+- **Clean:** report zero violations and the number of rounds taken. List the fixes you made from the code separately, and say what you could not check. If the last scan's `axeConfigurationFilters` has a `removedTotal`, say "no issues returned under the organization's filters" instead of "clean", and relay its `note`.
 - **Cap hit:** stop, list the remaining violations with their rules and elements, and explain that the cap was reached. Do not loop indefinitely.
 - **Stuck (no progress):** if a round resolves nothing (same count as the prior round), stop early and surface the unresolved violations — they likely need design decisions or manual judgment rather than another pass.
 
 ## Guardrails
 
-- Apply only accessibility fixes guided by `remediate`. Do not refactor unrelated code or change behavior beyond what the violation requires.
+- Apply only accessibility fixes: those for scan and guided-test findings, and those you can prove from the code. Do not refactor unrelated code or change behavior beyond what the fix requires.
 - Re-running `analyze` with Advanced Rules disabled is free. Re-running `remediate` for an already-fixed element, or re-running guided tests, spends credits — only remediate issues present in the latest scan, and only re-run guided tests when asked.
 - Do not request `screenshot` on the loop's scans. It costs significant tokens per round and adds nothing to remediation; use it only if the user explicitly wants to see the page (and use `save`/`saveTo` with `inline: false` if they only want the file).
 - After the loop, briefly summarize the code changes made so the user can review them before committing.
