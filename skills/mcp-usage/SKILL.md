@@ -16,25 +16,14 @@ Use this loop whenever you create, change, or audit user-facing UI.
 
 1. **Analyze** the full URL, including scheme and port. Always scan first; never replace the scan with your own reading of the page. Leave `advancedRules` unset on this first scan: Advanced Rules find failures axe-core can't. For several pages, scan them all before fixing.
 2. **Group** the issues that need the same fix, then send one entry per group in **one `remediate` call** (max 25 entries; split a longer list). Never call it once per issue.
-3. **Fix** the source for every member of each group, plus the barriers a scan can't see (below).
+3. **Fix** the source for every member of each group.
 4. **Verify** by scanning again, until no violations remain. Finish a round's edits first, and scan each page once per round. On these re-checks only, pass `advancedRules: "disabled"` if the schema has it: they are then free, faster, and smaller. If you fixed an `advanced/*` issue, run one last scan without it.
 
-## A clean scan is not a finished page
+## What a scan can't tell you
 
-A scan can't tell whether a page works with a keyboard or a screen reader. When you audit a page or fix its accessibility, also read the components it renders, including the dialogs and menus they open, and fix what you can prove from the code:
+A clean scan doesn't prove that a page works with a keyboard or a screen reader. Say so in your report. If you notice another barrier while you fix an issue, report it, but don't search the code for more: guided tests do that.
 
-- **Controls:** a `div` or `span` with a click handler must be a real `<button>` or `<a href>`. State, such as expanded or selected, must be exposed. Focus must be visible: look for `outline: none` or `outline: 0` with nothing in its place.
-- **Dialogs:** a name, focus moves in, stays in, and returns to the trigger, and Esc closes it. Use the project's own dialog component if it has one, but check what it renders: libraries can leave out the name.
-- **Structure:** a real, unique page title, an `h1` and headings in order, landmarks and a skip link, and table headers. Remove roles that don't match what the element does.
-- **Forms:** a label on every field, a `fieldset` and `legend` around related options, `required` on required fields, and `autocomplete` on personal data.
-- **Seeing and pressing:** the viewport allows zoom, controls are at least 24 by 24 CSS pixels, and color is never the only cue.
-- **Zoom and small screens:** at 320 CSS pixels wide, which is also 400% zoom, nothing is cut off or scrolls sideways, open menus can scroll, and sticky headers don't fill the screen or cover the focused control.
-- **Changes on screen:** loading, results, errors, and status messages are announced. Use `role="alert"` only for errors that need attention now, not for every card that fails to load.
-- **Every state:** a scan sees one theme and closed menus. Check the colors of each theme, and the contents of whatever opens.
-
-Keep these fixes small and keep the design. Before you change a shared style or a tag it targets, check what else uses it. Don't label a control that does nothing: report it. List these fixes separately in your report. When the task is one component, check only that component.
-
-**Guided tests** (`keyboard`, `interactive-elements`, `modal`, through `igtTools`) find and prove these problems in the running page. They spend credits, so run them when the user asks for what they cover or approves the cost. Otherwise, end your report by naming the test that fits the page and why. Read [`references/guided-tests.md`](references/guided-tests.md) before running one.
+**Guided tests** (`keyboard`, `interactive-elements`, `modal`, through `igtTools`) check keyboard access, control names and roles, and dialogs in the running page. They spend credits, so run them when the user asks for what they cover or approves the cost. Otherwise, end your report by naming the test that fits the page and why. Read [`references/guided-tests.md`](references/guided-tests.md) before running one.
 
 ## Group issues that need the same fix
 
@@ -96,7 +85,7 @@ Scan responses are large, and most of each one is data you don't need.
 - If `axeConfigurationFilters.removedTotal` is present, an organization setting hid issues. Relay the block's `note`.
 - `isBestPractice` issues aren't WCAG failures. Fix them when it's cheap.
 
-Then report issues, not entries (`47 issues fixed, sent as 18 remediate entries`), what you fixed beyond the scan, and what nobody has tested yet.
+Then report issues, not entries (`47 issues fixed, sent as 18 remediate entries`), any other barrier you noticed, and what nobody has tested yet.
 
 ## References
 
