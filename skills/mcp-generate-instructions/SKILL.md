@@ -29,7 +29,8 @@ Use the canonical workflow text in `references/workflow-template.md` as the body
 Keep these intact across all targets — they are the parts that change agent behavior:
 
 - the mandatory analyze -> remediate -> verify loop
-- **the `remediate` batching rule** (one call per scan, `id` on every issue) — the most common cause of failed tool calls
+- **the `remediate` batching rule** (one call per scan, `id` on every entry) — the most common cause of failed tool calls
+- **the grouping rule** (one entry per distinct fix, every issue covered, results applied to the whole group)
 - **the field mapping**, including reading issues from `response.data` and never passing an issue's own `remediation` object into the `remediation` parameter
 - the deterministic (`isAdvanced: false`) vs. AI-derived (`isAdvanced: true`) trust distinction
 - the guided-tests section: run through `analyze`'s `igtTools` **only when asked**, the upgrade-prompt check, the different issue shape, and the empty-`source` rule
@@ -39,6 +40,7 @@ Keep these intact across all targets — they are the parts that change agent be
 
 When updating a file that already has an axe workflow section, check for guidance written against the pre-1.3.0 tool contract and correct it rather than appending alongside it. Tell-tale signs:
 
+- "send EVERY issue instance" or "do NOT collapse issues that share a rule" — issues that need the same fix now share one entry
 - a per-issue `remediate` call, or "call `remediate` once per violation"
 - a flat `remediate({pageUrl, rule, elementHtml, remediation})` signature with no `id` and no `issues` array
 - reading issues from `response.issues` instead of `response.data`

@@ -218,7 +218,7 @@ Phased selection lets the user choose which elements the `interactive-elements` 
 
 ## Building a `remediate` call
 
-One call, all issues from one scan — `analyze` issues and guided-test issues together — `id` on each:
+One call, covering all issues from one scan — `analyze` issues and guided-test issues together — with an `id` on each entry. Issues that need the same fix share an entry: see [`grouping.md`](grouping.md).
 
 ```
 remediate({
@@ -231,7 +231,7 @@ remediate({
       remediation: <issue.summary> + " " + <issue.description> + " " + <issue.helpText>
                    // guided-test issue: <issue.summary> + " " + <issue.help> + " " + <issue.aiReasoning, when non-null>
     },
-    ...up to 25
+    ...up to 25 entries
   ]
 })
 ```
@@ -360,8 +360,10 @@ Verify with the same `analyze` call — the same `igtTools`, which costs credits
 
 ## Common mistakes
 
-- **Calling `remediate` once per issue.** It is batched — one call per scan, up to 25 issues. (Credits are charged per issue either way, so this wastes round-trips rather than credits, but it contradicts the tool's contract.)
-- **Collapsing issues that share a rule.** Guidance is per issue and tailored to the element sent; one rule spans very different fixes. Send every instance with its own `id`.
+- **Calling `remediate` once per issue.** It is batched — one call per scan, up to 25 entries. (Credits are charged per entry either way, so this wastes round-trips rather than credits, but it contradicts the tool's contract.)
+- **Grouping issues only because they share a rule.** One rule spans very different fixes. Members of a group must need the same fix: see [`grouping.md`](grouping.md).
+- **Sending identical issues as separate entries.** Fourteen elements with the same failing color pair are one entry, not fourteen.
+- **Fixing only the element you sent.** A grouped result applies to every issue in the group.
 - **Omitting `id`.** It is required on every issue in the batch and must be unique within the call.
 - **Passing `issue.remediation` as `remediation`.** That field is an object of axe check data. Compose the string from `summary`/`description`/`helpText`.
 - **Reading issues from `response.issues`.** They are under `response.data`.

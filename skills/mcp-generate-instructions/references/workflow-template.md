@@ -29,27 +29,34 @@ When checking pages for accessibility issues:
 
 #### 2. Remediation phase
 
-- Call `remediate` **ONCE with all issues from that scan in a single batched `issues` array** (max 25 per call). Do NOT call `remediate` once per issue.
-- Send EVERY issue instance, each with its own `id`. Do NOT collapse issues that share a rule. Guidance is generated per issue and tailored to the element you send, and a single rule spans very different situations — three `color-contrast` violations on a disabled control, a badge on a brand color, and text over a hero image need three different fixes. Collapsing them yields guidance that fits one site and misfits the rest.
-- Map each issue as follows:
+- Call `remediate` **ONCE per scan, with a single batched `issues` array that covers every issue** (max 25 entries per call). Do NOT make a separate call for each issue.
+- Put issues that need the SAME FIX into one entry. Guidance is generated and charged per entry, so ten identical issues need one entry, not ten.
+  - `color-contrast`: one entry per foreground color + background color + expected ratio, all read from `summary`. The elements can be different.
+  - Other rules: one entry per component (one piece of source code renders every member) failing for the same reason.
+  - Do NOT group issues only because they share a rule. When unsure, keep them separate.
+  - Send ONE member's HTML, and add a sentence to `remediation` saying how many other elements the entry covers and how they differ.
+  - EVERY issue must be covered by exactly one entry. Keep a list of the issues behind each `id`, and check that the group sizes add up to the issue count.
+- Map each entry as follows:
   - `id` — a unique string you invent (e.g. `color-contrast-0`). REQUIRED; used to correlate results back to inputs.
   - `pageUrl` — the analyze response's top-level `pageUrl`.
   - `rule` — the issue's `rule`.
   - `elementHtml` — the issue's **`source`** (the element's HTML, not its selector). NEVER send an empty string: one empty `elementHtml` fails the whole batch. Modal guided-test issues come back with `source: ""` — find the element at its `selector` in the code and send its real HTML.
   - `remediation` — the issue's **`summary`** (where the actionable detail lives) plus `description` and `helpText` for context.
 - Do NOT pass the issue's own `remediation` field into this parameter. On an analyze issue, `remediation` is an OBJECT of raw axe check data (`{any, all, none}`), not the string the tool expects.
+- Apply each result to EVERY issue in its group, not only the element you sent. When members need different text (alt text, button names), write each one's own; never copy one member's text to the others.
+- Tell the user what you grouped, e.g. `47 issues sent as 18 remediate entries`.
 - Correlate results back by `id` and check each entry's `status`. A batch can partially fail; a failed entry has `error` instead of `remediation`.
 - If `data.upgradeRequired === true` instead of a results array, the account is on the free tier: relay `data.message` to the user.
 - Review the guidance before changing code. `code_fix` is a suggested snippet based only on the element HTML you sent — adapt it to the real component instead of pasting it.
-- `remediate` and guided tests are the two things that consume AI credits; a plain `analyze` does not. `remediate` charges **per issue in the batch**, not per call. Batching is the tool's contract, not a discount — cost scales with the number of issues sent. When a scan returns a lot of issues (more than ~30), report the count to the user before remediating rather than spending unprompted.
-- If asked to reduce cost, first narrow scope (critical/serious impact only, or one region). Only then collapse repeated instances, grouping by rule + **normalized** element identity: strip positional indices from the selector path (`:nth-child(7)` -> `:nth-child(n)`). Do NOT group on the raw selector (unique per element) or raw source (too strict). For content-dependent rules — `image-alt`, `link-name`, `button-name`, `label`, `frame-title` — also require matching `src`/text/`href`, since N cards with N different images share one normalized selector but need N different names. Always state what was collapsed.
+- `remediate` and guided tests are the two things that consume AI credits; a plain `analyze` does not. `remediate` charges **per entry in the batch**, not per call. When more than ~30 entries remain after grouping, report the issue and entry counts to the user before remediating rather than spending unprompted.
+- If asked to reduce cost, narrow scope (critical/serious impact only, or one region) and say what was left out. Do NOT group issues that need different fixes to save more.
 
 #### 3. Verification phase
 
 After applying fixes:
 
 - Re-run `analyze` on the same URL to confirm the issues are resolved.
-- Confirm zero violations before considering the task complete. If issues remain, repeat the loop.
+- Confirm zero violations before considering the task complete. If issues remain, repeat the loop. If members of a group still fail, send each remaining one as its own entry.
 
 #### 4. Guided tests (ONLY when the user asks)
 
@@ -71,8 +78,8 @@ analyze({ url, igtTools: ["modal"], modalTriggerSelector })   // dialog semantic
 
 ```
 1. analyze          -> read issues from response.data
-2. ONE remediate    -> every issue instance in one batched array, correlate results by id
-3. apply fixes to source
+2. ONE remediate    -> one entry per distinct fix, covering every issue; correlate results by id
+3. apply fixes to source, to every issue in each group
 4. analyze          -> verify
 5. repeat until zero violations
 6. guided tests (analyze + igtTools) — only when the user asks

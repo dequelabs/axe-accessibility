@@ -27,27 +27,35 @@ Reaching the page:
 Repeat until zero violations or the round cap:
 
 1. **Analyze.** Call `analyze` with the full URL. Record the top-level `pageUrl` and the issue list from the response's **`data`** array (not `issues`). On a round that runs guided tests, `data` is `{ axe, igt }` instead — take the axe issues from `data.axe` and read guided-test issues as described below. If zero issues on round 1, stop and report "already clean", unless the response has an `axeConfigurationFilters` block with a `removedTotal`. Then the organization's settings removed issues from the results, so report "no issues returned under the organization's filters" and relay the block's `note`. Never call a filtered page clean.
-2. **Triage before remediating.** Keep every issue instance — do **not** collapse issues that share a rule. Remediation guidance is generated per issue and tailored to the element sent, and one rule covers wildly different situations (three `color-contrast` violations on a disabled control, a badge, and text over a hero image need three different fixes). Separate the list by flag instead:
+2. **Triage before remediating.** Separate the list by flag:
    - `isAdvanced: true` — AI/computer-vision finding, probabilistic. **Confirm it against the actual code or UI before remediating.** A genuine false positive should be reported, not fixed.
    - `isNeedsReview: true` — needs human judgment; surface to the user rather than auto-fixing when the call is a design decision.
    - `isBestPractice: true` — not a WCAG failure. Fix when cheap; never let it block "clean".
-3. **Remediate in one batched call.** Send **all** issues from this round in a **single** `remediate` call (max 25 per call; split into sequential batches if more). One call per round, never one per issue.
+3. **Group, then remediate in one batched call.** Put issues that need the same fix into one entry, then send **all** entries from this round in a **single** `remediate` call (max 25 entries per call; split into sequential batches if more). One call per round, never one per issue.
 
-   **Check the count first.** Credits are consumed per issue, not per call, so a round with 200 issues costs roughly 200 issues' worth across 8 batches. If round 1 returns more than ~30 issues, report the count and the rule breakdown to the user and confirm before remediating — offering the two levers below so they choose the spend. Do not silently work through hundreds of issues.
+   - `color-contrast`: one entry per foreground color + background color + expected ratio, read from `summary`, whatever the elements are.
+   - Other rules: one entry per component (one piece of source code renders every member) failing for the same reason.
+   - Unsure: keep them separate. Never group different rules, or issues only because they share a rule.
+   - Every issue is covered by exactly one entry. Keep a list of the issues behind each `id`, and check that the group sizes add up to the issue count.
 
-   - **Collapse repeated instances**: group by `rule` + **normalized** element identity — strip positional indices from the `selector` path (`:nth-child(7)` -> `:nth-child(n)`) and group on that. Do not group on the raw `selector` (unique per element, collapses nothing) or the raw `source` (per-instance attributes make it too strict). For content-dependent rules — `image-alt`, `link-name`/`button-name`, `label`, `frame-title` — also require the content-bearing part (`src`, text, `href`) to match, since N cards with N different images share one normalized selector but need N different names. Send two or three representatives per large group rather than exactly one, and **report what you collapsed** (`47 issues -> 18 requests, 29 collapsed across 6 components`). Full recipe in the `mcp-usage` skill's `references/cost-control.md`.
-   - `id` = a unique string you invent per issue (e.g. `color-contrast-0`) — required, used to correlate results back
+   Read the `mcp-usage` skill's `references/grouping.md` for the full table and an example entry.
+
+   **Check the count first.** Credits are consumed per entry, not per call. If more than ~30 entries remain after grouping, report the issue count, the entry count, and the rule breakdown to the user, and confirm before remediating. Offer to narrow the scope (critical/serious only, or one region). Do not silently work through hundreds.
+
+   Fill each entry like this:
+
+   - `id` = a unique string you invent per entry (e.g. `color-contrast-0`) — required, used to correlate results back
    - `pageUrl` = the analyze response's `pageUrl`
    - `rule` = issue `rule`
-   - `elementHtml` = issue `source` — **never empty**. One empty `elementHtml` fails the whole batch, and the modal test's own issues arrive with `source: ""`, so rebuild those from `selector` first.
-   - `remediation` = issue `summary` + `description` + `helpText` (guided-test issues: `summary` + `help` + `aiReasoning` when non-null)
+   - `elementHtml` = one member's `source` — **never empty**. One empty `elementHtml` fails the whole batch, and the modal test's own issues arrive with `source: ""`, so rebuild those from `selector` first.
+   - `remediation` = issue `summary` + `description` + `helpText` (guided-test issues: `summary` + `help` + `aiReasoning` when non-null), plus a sentence saying how many other elements the entry covers and how they differ
 
    Do **not** pass the issue's own `remediation` field — it is an object of raw axe check data, not the string this parameter expects.
 
    If the response is `data.upgradeRequired: true` instead of a results array, the account is on the free tier: relay `data.message`, stop the loop, and report the scan's findings without fixes.
 
-4. **Apply fixes to source.** Correlate each result back by `id` and check its `status` — a batch can partially fail, and a failed entry carries `error` instead of `remediation`. For each success, locate the responsible code (use Grep/Glob to find the component rendering the element) and apply the guidance. `code_fix` is a suggested snippet derived only from the element HTML sent — adapt it to the real component rather than pasting it. When several issues turn out to share one component, fix the root cause there rather than patching each call site — but note that this is a conclusion about _where the edit goes_, reached after reading the per-issue guidance. It is not a reason to have sent fewer issues. Apply image-alt and other judgment-heavy rules per the conventions in the `mcp-usage` skill's `references/rule-tips.md`.
-5. **Re-analyze (verify).** Re-run `analyze` on the same URL. If zero, stop and report success. Otherwise continue to the next round with the remaining issues.
+4. **Apply fixes to source.** Correlate each result back by `id` and check its `status` — a batch can partially fail, and a failed entry carries `error` instead of `remediation`. For each success, locate the responsible code (use Grep/Glob to find the component rendering the element) and apply the guidance. `code_fix` is a suggested snippet derived only from the element HTML sent — adapt it to the real component rather than pasting it. Apply each result to **every** issue in its group, not only the element you sent: fix the shared component, CSS rule, or color token once where there is one, and each place separately where there isn't. When members need different text (alt text, button names), write each one's own. Apply image-alt and other judgment-heavy rules per the conventions in the `mcp-usage` skill's `references/rule-tips.md`.
+5. **Re-analyze (verify).** Re-run `analyze` on the same URL. If zero, stop and report success. Otherwise continue to the next round with the remaining issues. If members of a group still fail, the group was wrong: send each remaining member as its own entry.
 
 Track issue counts per round so progress is visible (e.g. `round 1: 7 -> round 2: 2 -> round 3: 0`).
 

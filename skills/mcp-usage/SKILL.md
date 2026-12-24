@@ -1,6 +1,6 @@
 ---
 name: mcp-usage
-description: This skill should be used whenever the Axe MCP Server tools (analyze, remediate) are available and the task involves accessibility, a11y, WCAG conformance, keyboard navigation, modal dialogs, accessible names and roles, or "fix accessibility issues" on web UI. It teaches the correct analyze -> remediate -> verify workflow, guided tests (keyboard, interactive elements, modal) through analyze's igtTools, the exact field mapping between the tools, batching rules, and credit-aware usage. Trigger phrases include "check accessibility", "scan for a11y issues", "fix accessibility violations", "make this accessible", "axe scan", "test keyboard accessibility", "check tab order", "check focus traps", "test my modal", "check the dialog's focus handling", "audit accessible names and roles", "check my custom controls".
+description: This skill should be used whenever the Axe MCP Server tools (analyze, remediate) are available and the task involves accessibility, a11y, WCAG conformance, keyboard navigation, modal dialogs, accessible names and roles, or "fix accessibility issues" on web UI. It teaches the correct analyze -> remediate -> verify workflow, guided tests (keyboard, interactive elements, modal) through analyze's igtTools, the exact field mapping between the tools, grouping and batching rules, and credit-aware usage. Trigger phrases include "check accessibility", "scan for a11y issues", "fix accessibility violations", "make this accessible", "axe scan", "test keyboard accessibility", "check tab order", "check focus traps", "test my modal", "check the dialog's focus handling", "audit accessible names and roles", "check my custom controls".
 ---
 
 # Using the Axe MCP Server effectively
@@ -38,14 +38,14 @@ guidance for reading what comes back:
 Apply this loop whenever creating, modifying, or auditing user-facing UI — not only when accessibility is explicitly requested:
 
 1. **Analyze.** Call `analyze` with the complete URL of the page (including scheme and port, e.g. `http://localhost:3000/checkout`). Never pass a partial path. Do not manually inspect the DOM for issues — the tool is the source of truth.
-2. **Remediate.** Collect **all** issues from that one scan and send them in **one batched `remediate` call** (up to 25 issues). Send every instance — do **not** collapse issues that share a rule. Apply the returned guidance to the source code. Do not invent fixes without consulting `remediate`.
+2. **Remediate.** Take **all** issues from that one scan, group the ones that need the same fix into one entry each, and send the entries in **one batched `remediate` call** (up to 25 entries). Apply the returned guidance to the source code. Do not invent fixes without consulting `remediate`.
 3. **Verify.** Re-run `analyze` on the same URL and confirm zero violations before considering the task complete. If issues remain, repeat.
 
 **Guided tests run only when the user asks for what they cover** — keyboard operability, accessible names/roles/states of controls, or modal behavior. They use AI and consume credits, so never add `igtTools` by default, and never add it to the loop's verification scans on your own. When a request does call for one, see "Guided tests" below. When the user has not asked but the UI clearly warrants one (a new dialog, a custom widget), you may _suggest_ the relevant test and its cost — do not run it unprompted.
 
 ## `remediate` is batched, not per-issue
 
-This is the single most common source of error. `remediate` takes **one `issues` array** (min 1, **max 25**) and returns one result per issue:
+This is the single most common source of error. `remediate` takes **one `issues` array** (min 1, **max 25**) and returns one result per entry:
 
 ```
 remediate({ issues: [
@@ -57,34 +57,28 @@ remediate({ issues: [
 - **`id` is required** and is a string you invent, unique within the call (convention: rule ID + counter). It exists only so results can be correlated back to inputs — match on it rather than on array position.
 - **`pageUrl` is per-issue and optional.** Pass it when you have it; it improves the guidance.
 - **`elementHtml` must be non-empty on every entry.** A single empty value fails the **whole** batch. Modal guided-test issues come back with `source: ""` — rebuild their HTML from `selector` first (see the field mapping).
-- **Never call `remediate` once per issue.** One call per `analyze` pass, covering its axe and guided-test issues together.
-- More than 25 issues: split into sequential batches of 25.
+- **Never make a separate `remediate` call for each issue.** One call per `analyze` pass, covering its axe and guided-test issues together.
+- More than 25 entries after grouping: split into sequential batches of 25.
 
-### Send every instance — do not collapse by rule
+### Send one entry per distinct fix
 
-Guidance is generated **per issue**, tailored to the specific element you sent. Two violations of the same rule usually need different fixes: `color-contrast` on a disabled button, a badge on a brand background, and body text over a hero image are one rule and three different remediations. Collapsing them to one representative throws that away and gives you guidance that fits one site and misfits the others.
+Guidance is generated, and charged, **per entry**. Issues that need the same fix go in one entry; issues that need different fixes never do. Sharing a `rule` is not enough: `color-contrast` on two different color pairs is two fixes.
 
-So: give every issue its own entry with its own `id`, even when the `rule` repeats. Let the tool tailor each one.
+What must match, on top of the same `rule`:
 
-When a violation does trace back to one shared component, that is a fact about where to **apply** the fix — not a reason to ask for less guidance.
+- **`color-contrast`**: foreground color, background color, and expected ratio, all read from `summary`. The elements can be different.
+- **Everything else**: the same component (one piece of source code renders them all) failing for the same reason.
+- **Unsure?** Keep them separate.
 
-### Economizing, when asked
+For each group, send **one** member's `source` as `elementHtml`, and add a sentence to `remediation` saying how many other elements it covers and how they differ. Keep a list of the issues behind each `id`. **Every issue must be covered by exactly one entry**: check that the group sizes add up to the issue count before you call.
 
-Cost scales with issue count, so collapsing repeats is the lever when the user wants to spend less — and for large pages that may be a common request. Do it **only** when the user asks or when a scan is big enough that you should ask them first (more than ~30 issues: report the count and rule breakdown, let them choose). Prefer narrowing scope (critical/serious only, or one region) over collapsing, since that costs no guidance quality.
+When the members need different text (alt text, button names), take the approach from the guidance and write each one's text yourself. Never copy one member's text to the others.
 
-When you do collapse, the key is **`rule` + normalized element identity**:
+Then apply the fix to **every** member on the list, not only the element you sent, and tell the user what you grouped (`47 issues sent as 18 remediate entries`).
 
-- Do **not** match on raw `selector` — axe emits a unique one per element, so exact matching collapses nothing (23 `target-size` issues on a real page gave 23 distinct selectors).
-- Do **not** match on raw `source` — per-instance attributes make it too strict (those same 23 issues had 23 distinct sources) and it says nothing about tree position.
-- **Normalize the selector path**: strip positional indices (`:nth-child(7)` -> `:nth-child(n)`), then group. That collapsed 23 `target-size` -> 19, 8 `link-name` -> 6, 4 `image-alt` -> 2 on the same page.
+**Read `references/grouping.md` before your first grouped call.** It has the full table of what must match per rule, an example entry, and how to apply a grouped result.
 
-**Content-dependent rules need more than element identity.** Twelve cards with twelve different images share one normalized selector but need twelve _different_ alt strings. For `image-alt`, `link-name`/`button-name`, `label`, and `frame-title`, additionally require the content-bearing part (`src`, text, `href`) to match. Structural and style rules (`color-contrast`, `target-size`, `aria-*`) are safe on element identity alone.
-
-Always state what you collapsed (`47 issues -> 18 requests, 29 collapsed across 6 components`) — a silent collapse is indistinguishable from a clean scan.
-
-See **`references/cost-control.md`** for the full recipe, the measured collapse table, representative selection, and how to apply collapsed results.
-
-Each result is `{ id, status: "ok" | "error", remediation | error }`. On success, `remediation` contains `general_description`, `remediation` (the steps), and `code_fix` (a suggested corrected snippet — review it, do not paste it blindly, since it reflects only the element HTML you sent, not your framework or component structure). **Check `status` per issue** — a batch can partially fail, and a failed entry carries `error` instead of `remediation`. When the organization is out of AI credits or has AI-Powered Features turned off, every entry fails with the same `error` (`code` `insufficient_tokens` or `ai_disabled`) and the response's `messages` explains why, including whether the organization or the user's own Axe DevTools Extension setting turned AI off: relay that message once and do not retry. A single entry can also fail with `code` `unsupported_rule`: `remediate` has no guidance for that rule ID. Report it, and do not resend the issue under a different rule ID.
+Each result is `{ id, status: "ok" | "error", remediation | error }`. On success, `remediation` contains `general_description`, `remediation` (the steps), and `code_fix` (a suggested corrected snippet — review it, do not paste it blindly, since it reflects only the element HTML you sent, not your framework or component structure). **Check `status` per entry** — a batch can partially fail, and a failed entry carries `error` instead of `remediation`. When the organization is out of AI credits or has AI-Powered Features turned off, every entry fails with the same `error` (`code` `insufficient_tokens` or `ai_disabled`) and the response's `messages` explains why, including whether the organization or the user's own Axe DevTools Extension setting turned AI off: relay that message once and do not retry. A single entry can also fail with `code` `unsupported_rule`: `remediate` has no guidance for that rule ID. Report it, and do not resend the issue under a different rule ID.
 
 ## Field mapping (tool output -> remediate input)
 
@@ -207,9 +201,9 @@ The modal test's own issues come back with **`source: ""`**. Rebuild `elementHtm
 ## Credit and output awareness
 
 - **Two things spend AI credits: `remediate` and guided tests.** A plain `analyze` does not.
-- `remediate` consumes AI credits from the organization's allocation, **per issue in the batch** — not per call. Batching is the tool's contract, not a discount: cost scales with how many issues you send, so 25 issues in one call costs about 25 times one issue. Never call it speculatively or to "explore" — only for real issues returned by `analyze`.
+- `remediate` consumes AI credits from the organization's allocation, **per entry in the batch** — not per call. Batching is the tool's contract, not a discount: 25 entries in one call cost about 25 times one entry. Grouping issues that need the same fix is what lowers the cost. Never call it speculatively or to "explore" — only for real issues returned by `analyze`.
 - **Guided tests (`igtTools`) consume credits too**, on every call that includes them. Request only the tests the user asked for, and don't repeat them on verification rounds unless the user wants the guided test re-checked. If a run ends with `terminatedReason: "insufficient-credits"`, tell the user rather than retrying.
-- Because cost tracks issue count, a large page is a genuine spend decision. When a scan returns a lot of issues (say more than ~30), tell the user the count before remediating rather than working through hundreds of issues unprompted.
+- A large page is still a spend decision. When more than ~30 entries remain **after grouping**, tell the user the issue and entry counts before remediating rather than working through them unprompted.
 - `analyze` without `igtTools` does not consume credits, so re-running it to verify is cheap and expected.
 - On a free-tier account, `remediate` returns `data.upgradeRequired: true` with a `message` instead of results. Relay the message rather than treating it as an empty batch.
 - **Scans can return very large payloads** — a real-world page can produce ~85KB from a plain `analyze`, and guided tests add their `igtElements` inventory on top. This can exceed a client's tool-result limit. Mitigate by scoping `analyze` with `selector`, and when reading a spilled result file, extract just the issue fields you need rather than re-reading the whole payload.
@@ -222,6 +216,7 @@ Some rules need judgment beyond the generic fix guidance. The most important is 
 
 - **`references/field-mapping.md`** — full `analyze` and guided-test response and issue shapes, the upgrade-prompt and empty-`source` cases, phased selection, and a complete batched analyze -> remediate -> apply example.
 - **`references/rule-tips.md`** — per-rule remediation nuances.
-- **`references/cost-control.md`** — economizing on credits: the `rule` + normalized-element dedup key, which rules are unsafe to collapse, and how to report and apply collapsed results.
+- **`references/grouping.md`** — which issues can share a `remediate` entry, rule by rule; how to build the entry, apply its result to every member, and report it.
+- **`references/cost-control.md`** — what spends credits, and how to spend less when a page is large or the user asks.
 
 To set up the server, generate agent instructions, or run the loop automatically, use the companion skills: `/axe-accessibility:mcp-setup`, `/axe-accessibility:mcp-generate-instructions`, and `/axe-accessibility:mcp-audit`.
