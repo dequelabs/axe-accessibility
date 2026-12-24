@@ -28,7 +28,9 @@ A scan can't tell whether a page works with a keyboard or a screen reader. When 
 - **Structure:** a real, unique page title, an `h1` and headings in order, landmarks and a skip link, and table headers. Remove roles that don't match what the element does.
 - **Forms:** a label on every field, a `fieldset` and `legend` around related options, `required` on required fields, and `autocomplete` on personal data.
 - **Seeing and pressing:** the viewport allows zoom, controls are at least 24 by 24 CSS pixels, and color is never the only cue.
-- **Changes on screen:** errors and status messages are announced.
+- **Zoom and small screens:** at 320 CSS pixels wide, which is also 400% zoom, nothing is cut off or scrolls sideways, open menus can scroll, and sticky headers don't fill the screen or cover the focused control.
+- **Changes on screen:** loading, results, errors, and status messages are announced. Use `role="alert"` only for errors that need attention now, not for every card that fails to load.
+- **Every state:** a scan sees one theme and closed menus. Check the colors of each theme, and the contents of whatever opens.
 
 Keep these fixes small and keep the design. Before you change a shared style or a tag it targets, check what else uses it. Don't label a control that does nothing: report it. List these fixes separately in your report. When the task is one component, check only that component.
 

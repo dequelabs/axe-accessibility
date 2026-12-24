@@ -15,7 +15,7 @@ Follow this loop whenever you create, change, or audit user-facing UI, before yo
    - Unsure? Keep them separate. Every issue belongs to exactly one entry.
 3. **Fix the source** for EVERY issue in each group.
 4. **Verify.** Scan again until no violations remain. On these re-checks only, pass `advancedRules: "disabled"` if the schema has it, because they are then free and faster. If you fixed an `advanced/*` issue, run one last scan without it.
-5. **Check what a scan can't see.** Read the components you changed or audited, including the dialogs and menus they open, and fix what you can prove from the code. Every control is a real `<button>`, `<a href>`, or form field with a name, exposed state, and visible focus. Every dialog has a name, keeps focus inside, closes on Esc, and returns focus. Page titles, headings, and field labels are right. Status messages are announced. List these fixes separately in your report.
+5. **Check what a scan can't see.** Read the components you changed or audited, including the dialogs and menus they open, and fix what you can prove from the code. Every control is a real `<button>`, `<a href>`, or form field with a name, exposed state, and visible focus. Every dialog has a name, keeps focus inside, closes on Esc, and returns focus. Page titles, headings, and field labels are right. Status messages are announced. Every theme has enough contrast. At 320 CSS pixels wide, nothing is cut off, menus can scroll, and sticky headers don't cover focus. List these fixes separately in your report.
 
 **Each `remediate` entry:**
 
