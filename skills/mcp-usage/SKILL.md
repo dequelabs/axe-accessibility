@@ -14,10 +14,10 @@ The tools may have a client-specific prefix, such as `mcp__axe-mcp-server__analy
 
 Use this loop whenever you create, change, or audit user-facing UI.
 
-1. **Analyze** the full URL, including scheme and port. Always scan first; never replace the scan with your own reading of the page. For several pages, scan them all before fixing.
+1. **Analyze** the full URL, including scheme and port. Always scan first; never replace the scan with your own reading of the page. Leave `advancedRules` unset on this first scan: Advanced Rules find failures axe-core can't. For several pages, scan them all before fixing.
 2. **Group** the issues that need the same fix, then send one entry per group in **one `remediate` call** (max 25 entries; split a longer list). Never call it once per issue.
 3. **Fix** the source for every member of each group, plus the barriers a scan can't see (below).
-4. **Verify** by scanning again, until no violations remain. Finish a round's edits first, and scan each page once per round. Pass `advancedRules: "disabled"` if the schema has it: these scans are free, faster, and smaller. If you fixed an `advanced/*` issue, run one last scan without it.
+4. **Verify** by scanning again, until no violations remain. Finish a round's edits first, and scan each page once per round. On these re-checks only, pass `advancedRules: "disabled"` if the schema has it: they are then free, faster, and smaller. If you fixed an `advanced/*` issue, run one last scan without it.
 
 ## A clean scan is not a finished page
 
@@ -25,10 +25,12 @@ A scan can't tell whether a page works with a keyboard or a screen reader. When 
 
 - **Controls:** a `div` or `span` with a click handler must be a real `<button>` or `<a href>`. State, such as expanded or selected, must be exposed. Focus must be visible: look for `outline: none` or `outline: 0` with nothing in its place.
 - **Dialogs:** a name, focus moves in, stays in, and returns to the trigger, and Esc closes it. Use the project's own dialog component if it has one, but check what it renders: libraries can leave out the name.
-- **Structure:** a real, unique page title, headings, table headers, and field labels. Remove roles that don't match what the element does.
+- **Structure:** a real, unique page title, an `h1` and headings in order, landmarks and a skip link, and table headers. Remove roles that don't match what the element does.
+- **Forms:** a label on every field, a `fieldset` and `legend` around related options, `required` on required fields, and `autocomplete` on personal data.
+- **Seeing and pressing:** the viewport allows zoom, controls are at least 24 by 24 CSS pixels, and color is never the only cue.
 - **Changes on screen:** errors and status messages are announced.
 
-Keep these fixes small, keep the design, and list them separately in your report. When the task is one component, check only that component.
+Keep these fixes small and keep the design. Before you change a shared style or a tag it targets, check what else uses it. Don't label a control that does nothing: report it. List these fixes separately in your report. When the task is one component, check only that component.
 
 **Guided tests** (`keyboard`, `interactive-elements`, `modal`, through `igtTools`) find and prove these problems in the running page. They spend credits, so run them when the user asks for what they cover or approves the cost. Otherwise, end your report by naming the test that fits the page and why. Read [`references/guided-tests.md`](references/guided-tests.md) before running one.
 
