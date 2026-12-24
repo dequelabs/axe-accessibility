@@ -39,6 +39,8 @@ Never put these in one entry:
 
 One label style on many row colors reports a different color pair per row. If the members are the same component and the text color comes from one place, send one entry: use the member with the **lowest** contrast ratio, and list every background in the coverage sentence. Before applying the color you get back, check that it passes on all of them.
 
+The colors in `summary` are the final, blended ones. If the element or an ancestor has `opacity` below 1, a new text color is washed out too, and even black can fail. Look for `opacity` in the code, and fix that instead when it is the shared cause.
+
 This is the only exception to matching `color-contrast` on colors. If the backgrounds are the part that needs to change, keep the pairs separate.
 
 ## Same component, different content
@@ -74,10 +76,13 @@ A shared header or footer repeats its issues on every page. When one task covers
 
 ## Applying a grouped result
 
-1. Go through the group's member list, not just the element you sent. For each member, find the code that styles or renders it. Take the value or the approach from `code_fix`, not its selectors: it saw one element, so its selector may miss members or match things outside the group.
-2. Fix the shared cause once: the color token, the CSS rule, the component. If members with the same colors get them from different places in the code, make the same change in each place.
-3. Before changing a shared token, check what else uses it. A color that fails on white may be correct on a dark background.
-4. Re-run `analyze`. If members of a group still fail, the group was wrong: send each remaining member as its own entry next round.
+1. **Check the answer against one member's real code before you use it on the rest.** A wrong answer for a group is wrong for every member. `remediate` saw one snippet, often only an opening tag, so it cannot see children, styles, or ancestors. Example: six links had no accessible name because their visible text sat inside `aria-hidden="true"`. The answer was to add `aria-label`; the fix was to remove `aria-hidden`.
+2. Go through the group's member list, not just the element you sent. For each member, find the code that styles or renders it. Take the value or the approach from `code_fix`, not its selectors: it saw one element, so its selector may miss members or match things outside the group.
+3. Fix the shared cause once: the color token, the CSS rule, the component. If members with the same colors get them from different places in the code, make the same change in each place.
+4. Before changing a shared token, check what else uses it. A color that fails on white may be correct on a dark background.
+5. Re-run `analyze`. If **all** members still fail, the answer was wrong, not the group: look for the shared cause in the code. If only **some** fail, they didn't belong: regroup those by what differs. Don't fall back to one entry per issue.
+
+When several entries touch the same element (a logo link with both `image-alt` and `link-name`, or a tab list failing four ARIA rules), their answers were written separately and can conflict. Read them together and make one change that satisfies all of them.
 
 An entry that returns `status: "error"` leaves its whole group without guidance. Report the group's full issue count, not one issue.
 
