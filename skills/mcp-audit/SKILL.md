@@ -33,29 +33,16 @@ Repeat until zero violations or the round cap:
    - `isBestPractice: true` — not a WCAG failure. Fix when cheap; never let it block "clean".
 3. **Group, then remediate in one batched call.** Put issues that need the same fix into one entry, then send **all** entries from this round in a **single** `remediate` call (max 25 entries per call; split into sequential batches if more). One call per round, never one per issue.
 
-   - `color-contrast`: one entry per foreground color + background color + expected ratio, read from `summary`, whatever the elements are.
-   - Other rules: one entry per component (one piece of source code renders every member) failing for the same reason.
-   - Unsure: keep them separate. Never group different rules, or issues only because they share a rule.
-   - Every issue is covered by exactly one entry. Keep a list of the issues behind each `id`, and check that the group sizes add up to the issue count.
-
-   Read the `mcp-usage` skill's `references/grouping.md` for the full table and an example entry.
+   Follow the `mcp-usage` skill for what can share an entry and how to build one. Read it now if it isn't loaded.
 
    **Check the count first.** Credits are consumed per entry, not per call. If more than ~30 entries remain after grouping, report the issue count, the entry count, and the rule breakdown to the user, and confirm before remediating. Offer to narrow the scope (critical/serious only, or one region). Do not silently work through hundreds.
 
-   Fill each entry like this:
-
-   - `id` = a unique string you invent per entry (e.g. `color-contrast-0`) — required, used to correlate results back
-   - `pageUrl` = the analyze response's `pageUrl`
-   - `rule` = issue `rule`
-   - `elementHtml` = one member's `source` — **never empty**. One empty `elementHtml` fails the whole batch, and the modal test's own issues arrive with `source: ""`, so rebuild those from `selector` first.
-   - `remediation` = issue `summary` + `description` + `helpText` (guided-test issues: `summary` + `help` + `aiReasoning` when non-null), plus a sentence saying how many other elements the entry covers and how they differ
-
-   Do **not** pass the issue's own `remediation` field — it is an object of raw axe check data, not the string this parameter expects.
+   The modal test's own issues arrive with `source: ""`. Rebuild their HTML from `selector` first, because one empty `elementHtml` fails the whole batch.
 
    If the response is `data.upgradeRequired: true` instead of a results array, the account is on the free tier: relay `data.message`, stop the loop, and report the scan's findings without fixes.
 
 4. **Apply fixes to source.** Correlate each result back by `id` and check its `status` — a batch can partially fail, and a failed entry carries `error` instead of `remediation`. For each success, locate the responsible code (use Grep/Glob to find the component rendering the element) and apply the guidance. `code_fix` is a suggested snippet derived only from the element HTML sent — adapt it to the real component rather than pasting it. Apply each result to **every** issue in its group, not only the element you sent: fix the shared component, CSS rule, or color token once where there is one, and each place separately where there isn't. When members need different text (alt text, button names), write each one's own. Apply image-alt and other judgment-heavy rules per the conventions in the `mcp-usage` skill's `references/rule-tips.md`.
-5. **Re-analyze (verify).** Re-run `analyze` on the same URL. If zero, stop and report success. Otherwise continue to the next round with the remaining issues. If members of a group still fail, the group was wrong: send each remaining member as its own entry.
+5. **Re-analyze (verify).** Re-run `analyze` on the same URL. If zero, stop and report success. Otherwise continue to the next round with the remaining issues. If a grouped fix didn't work, see "When a grouped fix doesn't work" in the `mcp-usage` skill's `references/grouping.md`.
 
 Track issue counts per round so progress is visible (e.g. `round 1: 7 -> round 2: 2 -> round 3: 0`).
 
@@ -82,7 +69,7 @@ Read the results in this order:
 
 Guided-test issues have a **different shape** — `help`, `summary`, `impact`, `rule`, `selector`, `source`, `manifestGuide`, `aiReasoning`, with no `description`/`helpText` — so map `remediation` from `summary` + `help` + `aiReasoning`. Their `rule` values are IGT IDs (`keyboard-inaccessible`, `aria-name-missing-incorrect`, `focus-modal-none`, ...); pass them through as-is. Batch them into the **same** `remediate` call as the axe issues.
 
-**Verification rounds use a plain `analyze`**, with no `igtTools`. If you fixed issues from `openDialog`, that scan does not see the dialog while it is closed. Run a second plain `analyze` with a `before` step that clicks the same trigger, so the dialog is open when the page is scanned, and count its issues too. This costs no credits. Re-running the guided tests costs credits again, so do it once at the end, and only if the user wants the guided findings re-checked — ask before doing it. Report guided-test results by tool in the final summary, including any that errored, terminated early, or were tier-locked.
+**Verification rounds use a plain `analyze`**, with no `igtTools`, and with `advancedRules: "disabled"` if the schema has it. If you fixed an `advanced/*` issue, run one last scan without it. If you fixed issues from `openDialog`, that scan does not see the dialog while it is closed. Run a second plain `analyze` with a `before` step that clicks the same trigger, so the dialog is open when the page is scanned, and count its issues too. This costs no credits. Re-running the guided tests costs credits again, so do it once at the end, and only if the user wants the guided findings re-checked — ask before doing it. Report guided-test results by tool in the final summary, including any that errored, terminated early, or were tier-locked.
 
 ## Stopping and reporting
 
@@ -93,7 +80,7 @@ Guided-test issues have a **different shape** — `help`, `summary`, `impact`, `
 ## Guardrails
 
 - Apply only accessibility fixes guided by `remediate`. Do not refactor unrelated code or change behavior beyond what the violation requires.
-- Re-running a plain `analyze` is free. Re-running `remediate` for an already-fixed element, or re-running guided tests, spends credits — only remediate issues present in the latest scan, and only re-run guided tests when asked.
+- Re-running `analyze` with Advanced Rules disabled is free. Re-running `remediate` for an already-fixed element, or re-running guided tests, spends credits — only remediate issues present in the latest scan, and only re-run guided tests when asked.
 - Do not request `screenshot` on the loop's scans. It costs significant tokens per round and adds nothing to remediation; use it only if the user explicitly wants to see the page (and use `save`/`saveTo` with `inline: false` if they only want the file).
 - After the loop, briefly summarize the code changes made so the user can review them before committing.
 

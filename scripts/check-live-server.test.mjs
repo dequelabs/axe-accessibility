@@ -521,11 +521,13 @@ test("fails and names a documented cookie field the schema lacks", () => {
 test("fails when the analyze parameter list in the skills can't be found", () => {
   const result = check({
     editSkills: (skills) =>
-      editFile(join(skills, "mcp-usage/SKILL.md"), (markdown) =>
-        markdown.replace(
-          "## Scoping and setup parameters on `analyze`",
-          "## Options for `analyze`",
-        ),
+      editFile(
+        join(skills, "mcp-usage/references/scan-options.md"),
+        (markdown) =>
+          markdown.replace(
+            "## Scoping and setup parameters on `analyze`",
+            "## Options for `analyze`",
+          ),
       ),
   });
   assert.equal(result.status, 1);
