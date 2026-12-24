@@ -37,7 +37,7 @@ A clean scan doesn't prove that a page works with a keyboard or a screen reader.
 | guided-test (IGT) rules | same component + same problem in `aiReasoning` (`summary` is identical for every issue of a rule)                  |
 | everything else         | same component + same failure reason in `summary`, ignoring measured sizes. This includes every `advanced/*` rule. |
 
-**Same component** means one piece of source code renders them all. Without the source, compare tags and classes, and ignore ids, positions, `href`s, text, and state classes such as `active`. Elements with no class match only if they sit in the same list, table, or container.
+**Same component** means one piece of source code renders them all. Without the source, compare tags and classes, and ignore ids, positions, `href`s, text, and state or variant classes such as `active` or `icon--rss`. Elements with no class match only if they sit in the same list, table, or container.
 
 **Unsure? Keep them separate.** Never mix different rules, or an `isNeedsReview` issue with a confirmed one.
 

@@ -13,7 +13,7 @@ The colors in `summary` are the final, blended ones. If the element or an ancest
 Ignore whatever only identifies the instance:
 
 - **In `selector`:** positions (`:nth-child(7)`), numbered ids (`#nav-item[3]`), and attribute values (`a[href$="about"]`). `selector` is the shortest unique path, so two members of one list can have paths of different shapes.
-- **In classes:** state, such as `active`, `selected`, or `swiper-slide-next`.
+- **In classes:** state, such as `active`, `selected`, or `swiper-slide-next`, and variants, such as `icon--rss` and `icon--mail` in one list of icon links.
 - **In `source`:** `id`, `href`, inline position, and text.
 
 A help link and a footer link with no classes are not the same component, even when they fail the same way. Grouped, they get a fix like `a { padding: 8px }` that restyles the whole site. The same goes for `link-in-text-block` on links with no class: match the container too.
