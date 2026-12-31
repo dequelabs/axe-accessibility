@@ -1,14 +1,16 @@
 ---
 name: mcp-usage
-description: This skill should be used whenever the Axe MCP Server tools (analyze, remediate) are available and the task involves accessibility, a11y, WCAG conformance, keyboard navigation, modal dialogs, accessible names and roles, or "fix accessibility issues" on web UI. It teaches the analyze -> remediate -> verify workflow, grouping issues to save credits, and guided tests. Trigger phrases include "check accessibility", "scan for a11y issues", "fix accessibility violations", "make this accessible", "axe scan", "test keyboard accessibility", "check tab order", "check focus traps", "test my modal", "check the dialog's focus handling", "audit accessible names and roles", "check my custom controls".
+description: This skill should be used whenever the Axe MCP Server tools (analyze, remediate) are available and the task involves accessibility, a11y, WCAG conformance, keyboard navigation, modal dialogs, accessible names and roles, or "fix accessibility issues" on web UI. It teaches the analyze -> remediate -> verify workflow, grouping issues to save credits, and Intelligent Guided Tests (IGTs). Trigger phrases include "check accessibility", "scan for a11y issues", "fix accessibility violations", "make this accessible", "axe scan", "test keyboard accessibility", "check tab order", "check focus traps", "test my modal", "check the dialog's focus handling", "audit accessible names and roles", "check my custom controls".
 ---
 
 # Using the Axe MCP Server effectively
 
-- **`analyze`** scans a URL with axe-core, which is free, and with Advanced Rules, which can use AI credits. Guided tests (`igtTools`) also use credits.
+- **`analyze`** scans a URL with axe-core, which is free, and with Advanced Rules, which can use AI credits. Intelligent Guided Tests (IGTs, through `igtTools`) also use credits.
 - **`remediate`** returns AI fix guidance for a batch of issues. It charges AI credits per entry.
 
 The tools may have a client-specific prefix, such as `mcp__axe-mcp-server__analyze`. Their own descriptions cover every parameter, and win if they disagree with this file on parameters or response shapes, which here are those of **server 1.11.0**. When `remediate` says to pass ALL issues, it means one call that covers every issue, grouped as described below. Never call a tool titled "IGT (Deprecated)": pass `igtTools` to `analyze`.
+
+If a parameter or test is missing from the schema, don't pass it. The server may predate it, or it isn't enabled for the account. Compare `serverInfo.version` with the minimum versions in [`references/scan-options.md`](references/scan-options.md) before you tell the user which.
 
 ## Workflow
 
@@ -21,21 +23,21 @@ Use this loop whenever you create, change, or audit user-facing UI.
 
 ## What a scan can't tell you
 
-A clean scan doesn't prove that a page works with a keyboard or a screen reader. Say so in your report. If you notice another barrier while you fix an issue, report it, but don't search the code for more: guided tests do that.
+A clean scan doesn't prove that a page works with a keyboard or a screen reader. Say so in your report. If you notice another barrier while you fix an issue, report it, but don't search the code for more: IGTs do that.
 
-**Guided tests** (`keyboard`, `interactive-elements`, `modal`, through `igtTools`) check keyboard access, control names and roles, and dialogs in the running page. They spend credits, so run them when the user asks for what they cover or approves the cost. Otherwise, if the page has custom controls, menus, or dialogs, end your report by naming the test that fits, why, and that it spends credits. Read [`references/guided-tests.md`](references/guided-tests.md) before running one.
+**IGTs** (`keyboard`, `interactive-elements`, `modal`, through `igtTools`) check keyboard access, control names and roles, and dialogs in the running page. They spend credits, so run them when the user asks for what they cover or approves the cost. Otherwise, if the page has custom controls, menus, or dialogs, end your report by naming the test that fits, why, and that it spends credits. Read [`references/intelligent-guided-tests.md`](references/intelligent-guided-tests.md) before running one.
 
 ## Group issues that need the same fix
 
 **The test: would one answer fix every member?** The same `rule` is required, but not enough.
 
-| Rule                    | One entry per                                                                                                                                   |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| `color-contrast`        | foreground + background + expected ratio, read from `summary`. The elements can be different.                                                   |
-| `link-in-text-block`    | link color + surrounding text color, from `summary`. Links with no class must also share a page region, such as the main content or the footer. |
-| image rules             | same image used the same way, or same component                                                                                                 |
-| guided-test (IGT) rules | same component + same problem in `aiReasoning`, or in the source if it is `null` (`summary` is the same for the whole rule)                     |
-| everything else         | same component + same failure reason in `summary`, ignoring measured sizes. This includes every `advanced/*` rule.                              |
+| Rule                 | One entry per                                                                                                                                   |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `color-contrast`     | foreground + background + expected ratio, read from `summary`. The elements can be different.                                                   |
+| `link-in-text-block` | link color + surrounding text color, from `summary`. Links with no class must also share a page region, such as the main content or the footer. |
+| image rules          | same image used the same way, or same component                                                                                                 |
+| IGT rules            | same component + same problem in `aiReasoning`, or in the source if it is `null` (`summary` is the same for the whole rule)                     |
+| everything else      | same component + same failure reason in `summary`, ignoring measured sizes. This includes every `advanced/*` rule.                              |
 
 **Same component** means one piece of source code renders them all. Without the source, compare tags and classes, and ignore ids, positions, `href`s, text, state classes such as `active`, and variant classes within one list, such as `icon--rss` and `icon--mail`. Elements with no class match only if they sit in the same list, table, or container.
 
@@ -49,13 +51,13 @@ One color pair per row of a table, elements you can't match, or a group whose fi
 remediate({ issues: [{ id, pageUrl, rule, elementHtml, remediation }, ...] })
 ```
 
-| Field         | Value                                                                                                                                                       |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`          | a string you invent, unique in the call. Match results on it.                                                                                               |
-| `pageUrl`     | the response's `pageUrl`                                                                                                                                    |
-| `rule`        | the issue's `rule`, unchanged                                                                                                                               |
-| `elementHtml` | **one** member's `source`. Never empty: one empty value fails the whole batch.                                                                              |
-| `remediation` | a string: `summary` + `description` + `helpText`, or `summary` + `help` + `aiReasoning` for a guided test. Then one sentence on what else the entry covers. |
+| Field         | Value                                                                                                                                                |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`          | a string you invent, unique in the call. Match results on it.                                                                                        |
+| `pageUrl`     | the response's `pageUrl`                                                                                                                             |
+| `rule`        | the issue's `rule`, unchanged                                                                                                                        |
+| `elementHtml` | **one** member's `source`. Never empty: one empty value fails the whole batch.                                                                       |
+| `remediation` | a string: `summary` + `description` + `helpText`, or `summary` + `help` + `aiReasoning` for an IGT. Then one sentence on what else the entry covers. |
 
 Example of that last sentence: `This entry covers 14 elements with the same colors: 9 a.nav-link, 4 span.badge, 1 p.footnote. Give a fix that works for all of them.` Name members by their real tags and classes, because `remediate` turns descriptions into classes that don't exist.
 
@@ -70,7 +72,7 @@ Note which issues each `id` covers, and check that the group sizes add up to the
 - Take the value or approach from `code_fix`, not its selectors. Fix the shared cause once (a token, a class, a component), and check what else uses it.
 - Write each member's own alt text or label yourself. Never copy the example's.
 - When several entries touch one element, make one change that satisfies them all.
-- `isAdvanced` findings and many guided-test findings are AI-based. Confirm them in the UI or code, and report a false positive instead of bending the code to fit it. Other axe findings are reliable: don't dispute them.
+- `isAdvanced` findings and many IGT findings are AI-based. Confirm them in the UI or code, and report a false positive instead of bending the code to fit it. Other axe findings are reliable: don't dispute them.
 
 For wording alt text, labels, and similar judgment calls, see [`references/rule-tips.md`](references/rule-tips.md).
 
@@ -94,7 +96,7 @@ Then report issues, not entries (`47 issues fixed, sent as 18 remediate entries`
 ## References
 
 - [`references/scan-options.md`](references/scan-options.md): login steps, cookies, viewport, screenshots, Advanced Rules presets. **Passwords and tokens go only in a `fill` step's or cookie's `value`**, because selectors and cookie names are logged.
-- [`references/guided-tests.md`](references/guided-tests.md): running and reading guided tests
+- [`references/intelligent-guided-tests.md`](references/intelligent-guided-tests.md): running and reading IGTs
 - [`references/grouping.md`](references/grouping.md): harder grouping cases
 - [`references/rule-tips.md`](references/rule-tips.md): fixes that need judgment, by rule
 - [`references/cost-control.md`](references/cost-control.md): spending fewer credits

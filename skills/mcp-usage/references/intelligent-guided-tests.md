@@ -1,6 +1,6 @@
-# Guided tests (`igtTools` on `analyze`)
+# IGTs (`igtTools` on `analyze`)
 
-Guided tests are Intelligent Guided Tests (IGT) that drive the page the way a tester would, with AI judging the results. They find what a static scan structurally cannot. They run **after** the axe scan, in the same browser and the same call:
+Intelligent Guided Tests (IGTs) drive the page the way a tester would, with AI judging the results. They find what a static scan structurally cannot. They run **after** the axe scan, in the same browser and the same call:
 
 ```
 analyze({ url, igtTools: ["keyboard"] })
@@ -12,18 +12,18 @@ analyze({ url, igtTools: ["keyboard"] })
 | `interactive-elements` | accessible names, roles, or states of buttons, links, and custom controls | missing or incorrect accessible name, role, or state                                                                      |
 | `modal`                | a dialog/modal's accessibility, focus handling, or dismissal              | missing dialog semantics, focus not moved into the modal, focus escaping it, failed dismissal, focus not restored         |
 
-**Request only what the user asked for.** Each guided test uses AI and consumes credits. Do not add one by default, do not add all three "for completeness", and do not re-run them on every verification round. "Check keyboard accessibility" means `["keyboard"]`, not all three. Each tool may appear in the array once.
+**Request only what the user asked for.** Each IGT uses AI and consumes credits. Do not add one by default, do not add all three "for completeness", and do not re-run them on every verification round. "Check keyboard accessibility" means `["keyboard"]`, not all three. Each tool may appear in the array once.
 
-**Entitlement shows in the schema.** The `igtTools` enum lists only the tests this account can run, and the parameter is absent when it can run none. If the user asks for a test the schema does not offer, say it is not enabled for their account rather than calling the deprecated `igt` tool.
+**The schema shows which IGTs are enabled.** The `igtTools` enum lists only the IGTs enabled for this account, and the parameter is absent when none are. If the user asks for a test the schema does not offer, do not call the deprecated `igt` tool. Check `serverInfo.version` first: below 1.5.0, say the server needs upgrading; 1.5.0 or later, say the test is not enabled for their account. If you can't see the version, use the one pinned in the MCP config. If that doesn't tell you either, give the user both possible causes.
 
 **Reading the result** (full shapes in [`field-mapping.md`](field-mapping.md)):
 
-1. **Upgrade prompt first.** If `data.igt.upgradeRequired === true`, the account is on the free tier. Relay `data.igt.message` to the user and stop there for guided tests — there are no per-tool results. `data.axe` is still a normal scan; process it.
+1. **Upgrade prompt first.** If `data.igt.upgradeRequired === true`, the account is on the free tier. Relay `data.igt.message` to the user and stop there for IGTs — there are no per-tool results. `data.axe` is still a normal scan; process it.
 2. **Then each tool independently.** `data.igt.<tool>.status` is `"complete"` (with `issues`, `igtElements`), `"analysis_failed"`, or `"error"` (with `error`, reported as "the `<tool>` test failed: `<error>`"). `"analysis_failed"` means the AI could analyze none of the test's elements, so its AI-based checks did not run: never report that test as passing. Relay its `error`, which says what to try next, and still report any `issues` it carries. A per-tool error never fails the call or affects `data.axe`. If a `keyboard` error says the page has too many tab stops, offer to test a smaller part of the page by passing `selector`.
 3. **Count issues with `issues.length`.** `igtElements` is everything processed, not a list of problems. Report elements with `analysisFailed: true` separately, as elements that could not be analyzed; a `"complete"` result counts them in `unanalyzedElementCount` when there are any.
 4. **Read `terminatedReason`** if present — the run ended early and results may be partial (`keyboard-trap`, `insufficient-credits`, `modal-not-detected`, ...). It is not an error.
 
-**Issue shape:** `help`, `summary`, `impact`, `rule`, `selector`, `source`, `manifestGuide`, `aiReasoning`. There is **no `description` or `helpText`** — map `summary` + `help` (+ `aiReasoning` where non-null) into `remediation`. `rule` values are **IGT rule IDs** (`keyboard-inaccessible`, `aria-name-missing-incorrect`, `focus-modal-none`, ...), not axe-core ones. Pass them to `remediate` as-is. Guided-test issues go in the **same** batched `remediate` call as `data.axe` issues.
+**Issue shape:** `help`, `summary`, `impact`, `rule`, `selector`, `source`, `manifestGuide`, `aiReasoning`. There is **no `description` or `helpText`** — map `summary` + `help` (+ `aiReasoning` where non-null) into `remediation`. `rule` values are **IGT rule IDs** (`keyboard-inaccessible`, `aria-name-missing-incorrect`, `focus-modal-none`, ...), not axe-core ones. Pass them to `remediate` as-is. IGT issues go in the **same** batched `remediate` call as `data.axe` issues.
 
 `aiReasoning` is AI-generated and sometimes reasons about elements it cannot fully see (it will say so). Read it as a lead to confirm in the code, not as ground truth.
 

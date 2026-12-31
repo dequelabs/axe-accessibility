@@ -26,7 +26,7 @@ A grid of 12 product cards with 12 images missing `alt` is one group, because th
 
 Send one entry for a shared header or footer, not one per page, with the `pageUrl` of the member you send. If you work page by page instead, scan the later pages again after fixing a shared component.
 
-## Guided-test issues
+## IGT issues
 
 Issues on one component can need different fixes. In a nav of eight buttons that all fail `aria-state-property-missing`, six may need `aria-haspopup="menu"` and one `aria-haspopup="listbox"`: that is two entries. Judge the meaning of `aiReasoning`, not its wording. If it is `null` for a rule about a role, name, or state, group only when the source shows that the members need the same change.
 

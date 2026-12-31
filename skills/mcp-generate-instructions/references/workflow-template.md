@@ -28,9 +28,11 @@ Follow this loop whenever you create, change, or audit user-facing UI, before yo
 
 **Trust:** axe-core findings are reliable, so don't dispute them. `isAdvanced: true` findings are AI-based: confirm them, and report false positives instead of working around them. `isBestPractice` issues aren't WCAG failures.
 
-**Credits:** `remediate` (per entry), guided tests, and AI-based Advanced Rules spend AI credits. If more than ~30 entries remain after grouping, ask before you remediate.
+**Credits:** `remediate` (per entry), IGTs, and AI-based Advanced Rules spend AI credits. If more than ~30 entries remain after grouping, ask before you remediate.
 
-**Guided tests:** pass `igtTools` to `analyze` (`keyboard`, `interactive-elements`, `modal`) ONLY when the user asks for what they cover or approves the cost. If custom controls or dialogs need one, suggest it in your report. Issues are then in `data.axe` and `data.igt.<tool>.issues`. For those, build `remediation` from `summary` + `help` + `aiReasoning`. If `source` is empty, get the element's HTML from the code. A `status` other than `"complete"` is NOT a pass. Never call the deprecated `igt` tool.
+**Intelligent Guided Tests (IGTs):** pass `igtTools` to `analyze` (`keyboard`, `interactive-elements`, `modal`) ONLY when the user asks for what they cover or approves the cost. If custom controls or dialogs need one, suggest it in your report. Issues are then in `data.axe` and `data.igt.<tool>.issues`. For those, build `remediation` from `summary` + `help` + `aiReasoning`. If `source` is empty, get the element's HTML from the code. A `status` other than `"complete"` is NOT a pass. Never call the deprecated `igt` tool.
+
+**Missing parameters:** if `advancedRules`, `igtTools`, or a requested test isn't in the schema, don't retry. Check `serverInfo.version` from the MCP `initialize` response. Below 1.3.0 for `advancedRules` or 1.5.0 for `igtTools`, report that the server needs upgrading. On that version or later, report that the feature isn't enabled for this account. If you can't see the version, use the one pinned in the MCP config. If that doesn't tell you either, give both possible causes.
 
 **Reporting:** if the response has `axeConfigurationFilters.removedTotal`, relay its `note` instead of calling the page clean. If `data.upgradeRequired` or `data.igt.upgradeRequired` is true, relay its `message`, and check the second one before you read `data.igt.<tool>`. Don't print whole scan responses: extract the fields you need.
 
