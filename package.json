@@ -34,7 +34,7 @@
     "@anthropic-ai/claude-code": "2.1.339",
     "@eslint/js": "^10.0.1",
     "@eslint/json": "^2.1.2",
-    "@eslint/markdown": "^9.0.0",
+    "@eslint/markdown": "^9.1.0",
     "commit-and-tag-version": "^13.6.0",
     "cspell": "^10.7.0",
     "eslint": "^10.17.0",
