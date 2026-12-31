@@ -521,16 +521,29 @@ test("fails and names a documented cookie field the schema lacks", () => {
 test("fails when the analyze parameter list in the skills can't be found", () => {
   const result = check({
     editSkills: (skills) =>
-      editFile(join(skills, "mcp-usage/SKILL.md"), (markdown) =>
-        markdown.replace(
-          "## Scoping and setup parameters on `analyze`",
-          "## Options for `analyze`",
-        ),
+      editFile(
+        join(skills, "mcp-usage/references/scan-options.md"),
+        (markdown) =>
+          markdown.replace(
+            "## Scoping and setup parameters on `analyze`",
+            "## Options for `analyze`",
+          ),
       ),
   });
   assert.equal(result.status, 1);
   assert.match(result.stderr, /parameters on `analyze`/);
   assert.equal(result.requests.length, 0);
+});
+
+test("fails and names a mistyped remediate field in the main skill", () => {
+  const result = check({
+    editSkills: (skills) =>
+      editFile(join(skills, "mcp-usage/SKILL.md"), (markdown) =>
+        markdown.replaceAll("elementHtml", "elementHTML"),
+      ),
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /remediate.*issues\[\]\.elementHTML/);
 });
 
 test("fails when no remediate example in the skills can be found", () => {

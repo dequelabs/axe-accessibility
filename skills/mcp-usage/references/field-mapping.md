@@ -37,7 +37,7 @@ Every issue carries all of these fields:
 - `remediation` — **an object**, not a string: `{ any: [], all: [], none: [...] }` of raw axe check results.
 - `createdAt` — ISO timestamp.
 
-> **The `remediation` trap.** The issue's own `remediation` is axe check data (`{any, all, none}`). The `remediation` field `remediate` expects is a **string you compose**. Passing the object through is the most common failure. Compose the string from `summary` + `description` + `helpText`.
+> **The `remediation` trap.** The issue's own `remediation` is axe check data (`{any, all, none}`). The `remediation` field `remediate` expects is a **string you compose**. Passing the object through is the most common failure. Compose the string from `summary` + `description` + `helpText`, then name the other elements the entry covers.
 
 ### Org settings can remove issues before you see them
 
@@ -218,7 +218,7 @@ Phased selection lets the user choose which elements the `interactive-elements` 
 
 ## Building a `remediate` call
 
-One call, all issues from one scan — `analyze` issues and IGT issues together — `id` on each:
+One call, covering all issues from one scan — `analyze` issues and IGT issues together — with an `id` on each entry. Issues that need the same fix share an entry: see [`grouping.md`](grouping.md).
 
 ```
 remediate({
@@ -230,8 +230,9 @@ remediate({
       elementHtml: <issue.source>,                // never "" — see the empty-source warning above
       remediation: <issue.summary> + " " + <issue.description> + " " + <issue.helpText>
                    // IGT issue: <issue.summary> + " " + <issue.help> + " " + <issue.aiReasoning, when non-null>
+                   // then, for a group: "This entry covers <count> elements ...: <tags and classes>."
     },
-    ...up to 25
+    ...up to 25 entries
   ]
 })
 ```
@@ -291,7 +292,7 @@ An entry whose `error.code` is `unsupported_rule` means `remediate` has no guida
 }
 ```
 
-2. One batched `remediate` call for **both** issues:
+2. One batched `remediate` call for both rules. Say the page has a second, identical date picker button: it shares the first entry.
 
 ```json
 {
@@ -301,7 +302,7 @@ An entry whose `error.code` is `unsupported_rule` means `remediate` has no guida
       "pageUrl": "https://dequeuniversity.com/demo/mars",
       "rule": "button-name",
       "elementHtml": "<button class=\"ui-datepicker-trigger\" type=\"button\">\n</button>",
-      "remediation": "Fix any of the following: Element does not have inner text that is visible to screen readers; aria-label attribute does not exist or is empty. Ensure buttons have discernible text. Buttons must have discernible text."
+      "remediation": "Fix any of the following: Element does not have inner text that is visible to screen readers; aria-label attribute does not exist or is empty. Ensure buttons have discernible text. Buttons must have discernible text. This entry covers 2 elements from the same component: 2 button.ui-datepicker-trigger. Give a fix that works for both."
     },
     {
       "id": "html-has-lang-0",
@@ -356,12 +357,14 @@ When the user asked for a modal check, `analyze({ url, igtTools: ["modal"], moda
 }
 ```
 
-Verify with the same `analyze` call — the same `igtTools`, which costs credits again — only if the user wants the IGT re-checked. Otherwise, verify the `data.axe` side with a plain `analyze`.
+Verify with the same `analyze` call — the same `igtTools`, which costs credits again — only if the user wants the IGT re-checked. Otherwise, verify the `data.axe` side with `analyze` without `igtTools`, and with `advancedRules: "disabled"` if the schema has it.
 
 ## Common mistakes
 
-- **Calling `remediate` once per issue.** It is batched — one call per scan, up to 25 issues. (Credits are charged per issue either way, so this wastes round-trips rather than credits, but it contradicts the tool's contract.)
-- **Collapsing issues that share a rule.** Guidance is per issue and tailored to the element sent; one rule spans very different fixes. Send every instance with its own `id`.
+- **Calling `remediate` once per issue.** It is batched — one call per scan, up to 25 entries. (Credits are charged per entry either way, so this wastes round-trips rather than credits, but it contradicts the tool's contract.)
+- **Grouping issues only because they share a rule.** One rule spans very different fixes. Members of a group must need the same fix: see [`grouping.md`](grouping.md).
+- **Sending identical issues as separate entries.** Fourteen elements with the same failing color pair are one entry, not fourteen.
+- **Fixing only the element you sent.** A grouped result applies to every issue in the group.
 - **Omitting `id`.** It is required on every issue in the batch and must be unique within the call.
 - **Passing `issue.remediation` as `remediation`.** That field is an object of axe check data. Compose the string from `summary`/`description`/`helpText`.
 - **Reading issues from `response.issues`.** They are under `response.data`.

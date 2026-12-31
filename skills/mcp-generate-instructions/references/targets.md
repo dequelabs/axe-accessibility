@@ -13,7 +13,7 @@ The toolset is two tools — `analyze` and `remediate`. Intelligent Guided Tests
 ## copilot -> .github/copilot-instructions.md
 
 - Location: `.github/copilot-instructions.md` (create `.github/` if missing).
-- Tool names: Copilot exposes MCP tools as `mcp_axe-mcp-server_analyze` and `mcp_axe-mcp-server_remediate`. Use those exact names in the enforcement bullets so Copilot binds to them.
+- Tool names: Copilot exposes MCP tools as `mcp_axe-mcp-server_analyze` and `mcp_axe-mcp-server_remediate`. Use those exact names wherever the template names the tools, so Copilot binds to them.
 - Format: standard Markdown.
 
 ## cursor -> .cursor/rules/accessibility.mdc

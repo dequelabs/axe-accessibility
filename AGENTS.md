@@ -51,6 +51,7 @@ When the `axe-mcp-server` pin changes:
    - `README.md`: "documented against" and the "Why the server is pinned" section
    - `skills/mcp-usage/SKILL.md`: "those of server X"
    - `skills/mcp-usage/references/field-mapping.md`: "wire format of Axe MCP Server X"
+   - `skills/mcp-usage/references/scan-options.md` and `skills/mcp-usage/references/intelligent-guided-tests.md`: `analyze` parameters and results
    - `skills/mcp-setup/SKILL.md` and `skills/mcp-setup/references/client-configs.md`: "documents server X's response shapes"
 
    `grep -rniE 'server [0-9]+\.[0-9]+|documented against' README.md skills` finds new ones.
