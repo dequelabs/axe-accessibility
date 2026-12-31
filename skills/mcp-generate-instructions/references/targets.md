@@ -2,7 +2,7 @@
 
 The Axe MCP tools surface under a client-specific prefix. Use the matching names when writing each file so the agent recognizes its own tools.
 
-The toolset is two tools — `analyze` and `remediate`. Guided tests (keyboard, interactive elements, modal) are a parameter of `analyze` (`igtTools`), not a separate tool. Never name the deprecated standalone `igt` tool in generated instructions. Include the guided-tests section in every target, and keep its "only when asked" rule; omitting the batching rule for `remediate` is the most common cause of failed calls.
+The toolset is two tools — `analyze` and `remediate`. Intelligent Guided Tests (IGTs) for keyboard, interactive elements, and modals are a parameter of `analyze` (`igtTools`), not a separate tool. Never name the deprecated standalone `igt` tool in generated instructions. Include the IGT section in every target, and keep its "only when asked" rule; omitting the batching rule for `remediate` is the most common cause of failed calls.
 
 ## claude -> CLAUDE.md
 

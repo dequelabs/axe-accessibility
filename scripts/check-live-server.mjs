@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 // what the skills document still matches it: every analyze/remediate parameter
 // they use is in the server's published schema, and a plain analyze returns
 // exactly the fields field-mapping.md lists. Only a plain analyze with Advanced
-// Rules disabled is called, because guided tests, Advanced Rules, and
+// Rules disabled is called, because IGTs, Advanced Rules, and
 // remediate spend AI credits. Run nightly by .github/workflows/live-server.yml.
 const root = fileURLToPath(new URL("..", import.meta.url));
 const FIELD_MAPPING = "skills/mcp-usage/references/field-mapping.md";
@@ -339,7 +339,7 @@ function responseProblems(documented, response) {
   }
   if (!Array.isArray(response.data)) {
     problems.push(
-      "analyze response `data` is not an issue array, as documented for a scan without guided tests.",
+      "analyze response `data` is not an issue array, as documented for a scan without IGTs.",
     );
   } else if (response.data.length === 0) {
     problems.push(

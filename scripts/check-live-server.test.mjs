@@ -470,7 +470,7 @@ test("fails before starting the server when AXE_API_KEY is unset", () => {
   assert.equal(result.requests.length, 0);
 });
 
-test("analyzes a page it serves, with no guided tests or Advanced Rules", () => {
+test("analyzes a page it serves, with no IGTs or Advanced Rules", () => {
   const result = check();
   assert.equal(result.status, 0, result.stderr);
   const calls = result.requests.filter((r) => r.method === "tools/call");
@@ -596,7 +596,7 @@ test("fails and names a documented remediate issue field the schema lacks", () =
   assert.match(result.stderr, /remediate.*issues\[\]\.elementHtml/);
 });
 
-test("fails when the server doesn't offer a documented guided test", () => {
+test("fails when the server doesn't offer a documented IGT", () => {
   const tools = serverTools();
   analyzeTool(tools).inputSchema.properties.igtTools.items.enum = [
     "keyboard",
